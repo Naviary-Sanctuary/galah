@@ -27,6 +27,8 @@ Maintain project documentation in English (`name.md`) and Korean (`name.ko.md`).
 
 ### Types and defaults
 
+Use `@Column({ type: 'float' })` to request a native database type. The property still has the TypeScript type `number`. When you omit `type`, the adapter chooses a default from the property's reflected `design:type` at initialization.
+
 | Declaration | Default mapping                     |
 | ----------- | ----------------------------------- |
 | `string`    | `varchar(255)`                      |
@@ -34,7 +36,9 @@ Maintain project documentation in English (`name.md`) and Korean (`name.ko.md`).
 | `boolean`   | `boolean`                           |
 | `Date`      | Adapter-specific date and time type |
 
-Columns default to `NOT NULL`. Set `type` explicitly for floating-point numbers, date-only values, and other nondefault mappings. Use `nullable: true` to allow SQL NULL. The TypeScript `?` modifier alone has no effect on the schema.
+The decorator records the explicit `type` and the reflected type separately. TypeScript checks the spelling of known native type names. At initialization, the configured adapter validates support for the requested type and handles conversion between JavaScript and database values. An unsupported type fails initialization. For example, `mediumtext` is specific to databases that support it, such as MySQL.
+
+Columns default to `NOT NULL`. Use `nullable: true` to allow SQL NULL. The TypeScript `?` modifier alone has no effect on the schema.
 
 ```ts
 export type CalendarDate = string;
@@ -57,7 +61,9 @@ class HatchRecord {
 }
 ```
 
-The tool that compiles legacy decorators determines the emitted `design:type`. If Bun reports `Object` for a type alias, export a value with the same name and use a regular import as shown above, or specify `@Column({ type: 'string' })`. An `import type` declaration removes the runtime value. Galah never infers SQL `date` from the word `Date` in an alias. Ambiguous metadata causes initialization to fail.
+Both properties use the same TypeScript alias. The adapter maps `label` to `varchar(255)` when its reflected type is `String`. The explicit `type: 'date'` maps `hatchedOn` to SQL `date`.
+
+The tool that compiles legacy decorators determines the emitted `design:type`. If Bun reports `Object` for a type alias, export a value with the same name and use a regular import as shown above, or specify `@Column({ type: 'varchar' })` for a text column. An `import type` declaration removes the runtime value. Initialization fails if the adapter cannot resolve the mapping.
 
 ### Primary keys
 

@@ -27,6 +27,8 @@
 
 ### 타입과 기본값
 
+`@Column({ type: 'float' })`처럼 `type`에 DB 네이티브 타입을 지정합니다. 이때 프로퍼티의 TypeScript 타입은 그대로 `number`입니다. `type`을 생략하면 초기화 시 어댑터가 프로퍼티의 `design:type`을 읽어 기본 타입을 결정합니다.
+
 | 선언      | 기본 매핑               |
 | --------- | ----------------------- |
 | `string`  | `varchar(255)`          |
@@ -34,7 +36,9 @@
 | `boolean` | `boolean`               |
 | `Date`    | 어댑터별 날짜·시간 타입 |
 
-기본은 `NOT NULL`입니다. 실수형, 날짜 전용 컬럼 등은 `type`으로, DB의 NULL 허용 여부는 `nullable: true`로 명시합니다. TypeScript의 `?`만으로 스키마를 바꾸지 않습니다.
+데코레이터는 사용자가 지정한 `type`과 런타임에서 읽은 타입을 따로 기록합니다. TypeScript는 알려진 네이티브 타입 이름의 오타를 검사합니다. 어댑터는 초기화 시 해당 DB가 지정한 타입을 지원하는지 검증하고, JavaScript와 DB 사이의 값 변환을 담당합니다. 예를 들어 `mediumtext`는 MySQL 등 해당 타입을 지원하는 DB에서만 사용할 수 있으며, 지원하지 않는 DB에서는 초기화에 실패합니다.
+
+기본은 `NOT NULL`입니다. DB에서 NULL을 허용하려면 `nullable: true`를 지정합니다. TypeScript의 `?`만으로 스키마를 바꾸지 않습니다.
 
 ```ts
 export type CalendarDate = string;
@@ -57,7 +61,9 @@ class HatchRecord {
 }
 ```
 
-Legacy Decorator가 기록한 `design:type`은 실행 도구에 따라 달라질 수 있습니다. Bun에서 순수 타입 별칭이 `Object`로 기록되는 경우에는 위처럼 동명 값을 일반 import로 가져오거나 `@Column({ type: 'string' })`으로 지정합니다. `import type`은 런타임 값을 제거합니다. 이름에 `Date`가 들어가도 SQL `date`를 추측하지 않습니다. 모호한 Metadata는 초기화 오류로 보고합니다.
+두 프로퍼티의 TypeScript 타입 별칭은 같습니다. `label`의 런타임 타입이 `String`이면 어댑터가 기본값인 `varchar(255)`로 매핑합니다. `hatchedOn`은 `type: 'date'`를 명시했으므로 SQL `date`로 매핑합니다.
+
+Legacy Decorator가 기록한 `design:type`은 실행 도구에 따라 달라질 수 있습니다. Bun에서 순수 타입 별칭이 `Object`로 기록되는 경우에는 위처럼 동명 값을 일반 import로 가져오거나, 문자열 컬럼이라면 `@Column({ type: 'varchar' })`를 지정합니다. `import type`은 런타임 값을 제거합니다. 어댑터가 매핑을 결정할 수 없으면 초기화에 실패합니다.
 
 ### 기본키
 

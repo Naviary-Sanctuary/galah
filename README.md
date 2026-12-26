@@ -116,6 +116,8 @@ export class Bird {
 }
 ```
 
+For a `number` property, `@Column()` defaults to an integer. Use `@Column({ type: 'float' })` to request the database's native floating-point type. See [types and defaults](docs/design.md#types-and-defaults).
+
 The application and CLI share a configuration file. You can register entities using class references, glob patterns, or both. This example uses MySQL.
 
 ```ts
