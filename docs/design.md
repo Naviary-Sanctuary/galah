@@ -22,17 +22,17 @@ Maintain every project document in English (`name.md`) and Korean (`name.ko.md`)
 
 - `Galah.initialize(configuration)` accepts both class references and glob patterns. If both identify the same class, Galah registers it once.
 - An explicit `name` takes precedence for tables and columns. Otherwise, Galah applies the configured naming strategy. The default preserves class and property names.
-- Initialization checks for conflicting mappings, unresolved types, missing primary keys, invalid relation targets or ownership, invalid indexes and constraints, and unsupported driver features. It verifies the PostgreSQL connection without running DDL.
+- Initialization checks for conflicting mappings, unresolved types, missing primary keys, invalid relation targets or ownership, invalid indexes and constraints, and unsupported driver features. It verifies the configured database connection without running DDL.
 - The public query API takes entity property names. Galah resolves them to physical database names when generating SQL.
 
 ### Types and defaults
 
-| Declaration | Default PostgreSQL type |
+| Declaration | Default mapping |
 | --- | --- |
 | `string` | `varchar(255)` |
 | `number` | `integer` |
 | `boolean` | `boolean` |
-| `Date` | `timestamptz` |
+| `Date` | Adapter-specific date and time type |
 
 Columns default to `NOT NULL`. Set `type` explicitly for floating-point numbers, date-only values, and other nondefault mappings. Use `nullable: true` to allow SQL NULL. The TypeScript `?` modifier alone has no effect on the schema.
 
@@ -76,7 +76,7 @@ The tool that compiles legacy decorators determines the emitted `design:type`. I
 
 Servers call `orm.runInContext` at the start of each request. A standalone script can use `orm.createEntityManager()` to create an isolated scope directly. Accessing `orm.entityManager` outside a context fails because Galah has no global Identity Map.
 
-A request does not automatically start a transaction or reserve a connection for its lifetime. Ordinary queries use the pool. All statements in a transaction use [the same PostgreSQL client](https://node-postgres.com/features/transactions). `orm.close()` shuts down the pool Galah owns.
+A request does not automatically start a transaction or reserve a connection for its lifetime. Ordinary queries use the pool. All statements in a transaction use the same connection. `orm.close()` shuts down the pool Galah owns.
 
 ## Queries and types
 
@@ -116,7 +116,7 @@ const page = await entityManager.find(Bird, {
 - In read filters, Galah omits `undefined` and translates `null` to `IS NULL`. A single filter object that becomes empty can match every row. In an OR array, Galah drops empty branches. An array with no valid branches matches no rows.
 - Use `skip` and `take` for offset pagination or the `cursor` option on `find` for cursor pagination. The two modes are mutually exclusive. A cursor query returns `items` and navigation cursors. Use `first` with `after` to move forward and `last` with `before` to move backward.
 - The order of properties in `order` sets sort priority. To break ties, Galah appends missing primary key columns in mapped order, each sorted `ASC`. The cursor stores the sort values and primary key. Comparisons account for traversal direction and NULL ordering.
-- Galah reads one extra row to check for another page, avoiding a full `COUNT`. Cursors preserve the database precision of PostgreSQL timestamps because [conversion to JavaScript Date can truncate microseconds](https://node-postgres.com/features/types).
+- Galah reads one extra row to check for another page, avoiding a full `COUNT`. Cursors preserve the database’s original timestamp precision, including microseconds that a JavaScript `Date` would lose.
 
 ### QueryBuilder and raw SQL
 
@@ -139,10 +139,10 @@ TypeScript’s `keyof` cannot tell which properties have mapping decorators. Gal
 
 ```ts
 const rows = await entityManager.sql`
-  SELECT "species", COUNT(*) AS "count"
-  FROM "Bird"
-  WHERE "id" > ${minimumId}
-  GROUP BY "species"
+  SELECT species, COUNT(*) AS birdCount
+  FROM Bird
+  WHERE id > ${minimumId}
+  GROUP BY species
 `
 ```
 
@@ -187,7 +187,7 @@ The Unit of Work compares each managed instance with its snapshot. Calling `save
 
 Galah bypasses the constructor when loading an entity so that creation logic does not run on every read. You can supply a factory to reconstitute domain objects.
 
-`@CreatedAtColumn` and `@UpdatedAtColumn` use the database clock. PostgreSQL’s `statement_timestamp()` records the start of the write statement. With `@VersionColumn`, Galah checks the previous version when updating or removing a managed instance. The domain supplies application-specific information such as who made the change.
+`@CreatedAtColumn` and `@UpdatedAtColumn` use the database clock. With `@VersionColumn`, Galah checks the previous version when updating or removing a managed instance. The domain supplies application-specific information such as who made the change.
 
 `@AfterLoad` runs after Galah reconstitutes an entity. Entity saves and removals trigger the relevant hooks among `@BeforeInsert`, `@AfterInsert`, `@BeforeUpdate`, `@AfterUpdate`, `@BeforeRemove`, and `@AfterRemove`. The enclosing transaction can still roll back after an After hook runs. Galah does not provide `afterTransactionCommit`.
 
@@ -229,7 +229,7 @@ const bird = await entityManager.upsert(Bird, {
 })
 ```
 
-The `where` clause must identify a complete primary key or exactly one unique key. Galah rejects `undefined` key values and ambiguous conflict targets. For a partial unique index, the declared static predicate must also match. On insert, Galah merges the key values into `create`. For an existing row, it applies `update`. If no update fields remain after omissions, Galah returns the existing row unchanged.
+The `where` clause must identify a complete primary key or exactly one unique key. Galah rejects `undefined` key values and ambiguous conflict targets. On adapters that support partial unique indexes, the declared predicate must also match. On insert, Galah merges the key values into `create`. For an existing row, it applies `update`. If no update fields remain after omissions, Galah returns the existing row unchanged.
 
 An upsert returns a managed instance and reuses the object already tracked for the same primary key. If an incoming change would overwrite an unsaved change to the same field, the operation fails. The write must roll back even if the conflict only becomes apparent after SQL execution. Unsaved changes to other fields remain pending. Set `refresh: true` to allow database values to overwrite local edits.
 
@@ -267,10 +267,18 @@ Operations launched with `Promise.all` inside a transaction share its context. I
 
 ## Schema and errors
 
-- `@Index` supports single-column and composite indexes. Composite indexes preserve column order and each column’s `ASC` or `DESC` direction. Galah does not automatically index every foreign key.
-- Use `unique: true` for a single column or `@Unique` on the class. Declare predicates for partial indexes and partial unique indexes statically. `@Check` accepts a condition object or an expression callback.
+- `@Index` supports single-column and composite indexes. Composite indexes preserve column order and each column’s `ASC` or `DESC` direction. Galah does not add an index for every foreign key.
+- Use `unique: true` for a single column or `@Unique` on the class. Declare partial index predicates statically on adapters that support them. `@Check` accepts a condition object or an expression callback.
 - Explicit names take precedence. Galah derives automatic names from physical table and column names. When shortening a name or resolving a collision, it generates the same suffix for the same input. Invalid explicit names raise an error.
 - Galah maps database constraint violations to subclasses of `ConstraintError`, such as `UniqueConstraintError` for a uniqueness violation. It preserves the original error as `cause` and exposes the constraint, table, and column names when the driver provides them.
+
+### Adapter behavior example
+
+The MySQL configuration in the README illustrates how a database affects these rules.
+
+- Each transaction uses [one session](https://dev.mysql.com/doc/refman/8.4/en/commit.html). Write timestamps use [the start of the statement](https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html), and cursors preserve [fractional seconds](https://dev.mysql.com/doc/refman/8.4/en/fractional-seconds.html). The choice between [`DATETIME` and `TIMESTAMP`](https://dev.mysql.com/doc/refman/8.4/en/datetime.html) for the default `Date` mapping remains open.
+- [`ON DUPLICATE KEY UPDATE`](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html) can match any unique key. Reject writes that could update a different row from the one identified by the requested key.
+- MySQL can create a [required foreign key index](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html) automatically. Reject partial indexes at initialization because [index definitions](https://dev.mysql.com/doc/refman/8.4/en/create-index.html) cannot include a `WHERE` clause.
 
 ## Migrations
 
@@ -300,7 +308,7 @@ The stages below group planned work by the behavior that can be verified at each
 | Stage | Scope | Key verification scenarios |
 | --- | --- | --- |
 | 1 | Package and metadata | Check mappings in Bun’s TypeScript runtime and in `tsc` builds. Cover type aliases, nullability, composite key order, and duplicate registration. |
-| 2 | PostgreSQL adapter and queries | Check path completion and compile-time errors for invalid aliases. Verify SQL identifiers, parameter binding, and safeguards for write filters. |
+| 2 | Database adapters and queries | Check path completion and compile-time errors for invalid aliases. Verify SQL identifiers, parameter binding, and safeguards for write filters. |
 | 3 | EntityManager and change tracking | Verify object identity within a scope, isolation between requests, saves with no changes, version conflicts, projections, and direct writes. |
 | 4 | Transactions and hooks | Verify that caught failures in nested transactions still trigger a full rollback. Check isolation between parallel requests, restoration of generated keys and snapshots, and connection release. |
 | 5 | Relations and pagination | Guard against accidental deletions after partial loads and duplicate entities from joins. Check for skipped or repeated rows when sort values tie, contain NULL, or differ by microseconds. |

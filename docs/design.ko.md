@@ -22,17 +22,17 @@
 
 - `Galah.initialize(configuration)`에서 명시한 클래스와 glob 패턴을 함께 읽습니다. 같은 클래스를 두 경로로 발견해도 한 번만 등록합니다.
 - 테이블과 컬럼 이름은 명시적인 `name`이 우선입니다. 이름을 생략하면 설정한 Naming Strategy를 적용하고, 기본 전략은 클래스명과 프로퍼티명을 보존합니다.
-- 초기화 시 중복 매핑, 타입 추론 실패, PK 누락, 관계 대상과 소유권, 인덱스 및 제약 조건, 드라이버 기능을 검증합니다. PostgreSQL 연결을 확인하되 DDL을 자동 실행하지 않습니다.
+- 초기화 시 중복 매핑, 타입 추론 실패, PK 누락, 관계 대상과 소유권, 인덱스 및 제약 조건, 드라이버 기능을 검증합니다. 설정한 DB 연결을 확인하되 DDL을 자동 실행하지 않습니다.
 - 공개 쿼리 API는 엔티티 프로퍼티명을 받습니다. SQL을 생성할 때 실제 DB 이름으로 변환합니다.
 
 ### 타입과 기본값
 
-| 선언 | PostgreSQL 기본 매핑 |
+| 선언 | 기본 매핑 |
 | --- | --- |
 | `string` | `varchar(255)` |
 | `number` | `integer` |
 | `boolean` | `boolean` |
-| `Date` | `timestamptz` |
+| `Date` | 어댑터별 날짜·시간 타입 |
 
 기본은 `NOT NULL`입니다. 실수형, 날짜 전용 컬럼 등은 `type`으로, DB의 NULL 허용 여부는 `nullable: true`로 명시합니다. TypeScript의 `?`만으로 스키마를 바꾸지 않습니다.
 
@@ -76,7 +76,7 @@ Legacy Decorator가 기록한 `design:type`은 실행 도구에 따라 달라질
 
 서버는 요청의 진입점에서 `orm.runInContext`를 호출합니다. 독립 스크립트에서는 `orm.createEntityManager()`로 직접 분리된 작업 범위를 만들 수 있습니다. 컨텍스트 없이 `orm.entityManager`로 전역 Identity Map을 사용하는 동작은 허용하지 않습니다.
 
-요청이 시작될 때 트랜잭션을 열거나 Connection을 계속 점유하지 않습니다. 일반 쿼리는 Pool을 이용합니다. 같은 DB의 트랜잭션에 참여하는 모든 SQL은 [하나의 PostgreSQL Client](https://node-postgres.com/features/transactions)를 사용합니다. `orm.close()`는 Galah가 소유한 Pool을 종료합니다.
+요청이 시작될 때 트랜잭션을 열거나 Connection을 계속 점유하지 않습니다. 일반 쿼리는 Pool을 이용합니다. 한 트랜잭션의 모든 SQL은 같은 연결에서 실행합니다. `orm.close()`는 Galah가 소유한 Pool을 종료합니다.
 
 ## 조회와 타입
 
@@ -116,7 +116,7 @@ const page = await entityManager.find(Bird, {
 - 조회 조건의 `undefined`는 해당 항목을 생략하고 `null`은 `IS NULL`로 변환합니다. 모든 항목이 생략된 단일 조건 객체는 전체 조회가 될 수 있습니다. OR에서는 빈 분기를 제거하고 유효한 분기가 없는 배열은 아무 행도 선택하지 않습니다.
 - Offset은 `skip`과 `take`, Cursor는 `find`의 `cursor` 옵션을 사용합니다. 두 방식을 섞지 않습니다. Cursor 조회는 `items`와 다음 탐색에 필요한 커서 정보를 반환합니다. `first/after`로 앞으로, `last/before`로 뒤로 탐색합니다.
 - 정렬 우선순위는 `order`에 선언한 순서입니다. 누락된 PK 컬럼을 매핑 순서대로 `ASC`로 덧붙여 동률을 해소합니다. Cursor에는 정렬값과 PK를 담고 탐색 방향 및 NULL 순서를 반영합니다.
-- 다음 페이지의 유무는 한 행 더 읽어 판별합니다. 전체 `COUNT`는 실행하지 않습니다. PostgreSQL 타임스탬프는 [JavaScript Date로 변환할 때 정밀도가 줄어들 수 있어](https://node-postgres.com/features/types) Cursor에 DB 원본 정밀도를 보존합니다.
+- 다음 페이지의 유무는 한 행 더 읽어 판별합니다. 전체 `COUNT`는 실행하지 않습니다. Cursor에는 JavaScript `Date`로 변환할 때 사라질 수 있는 DB의 마이크로초 정밀도까지 보존합니다.
 
 ### QueryBuilder와 Raw SQL
 
@@ -139,10 +139,10 @@ queryBuilder.leftJoin('bird.cage', 'cage').orderBy('cage.name', 'ASC')
 
 ```ts
 const rows = await entityManager.sql`
-  SELECT "species", COUNT(*) AS "count"
-  FROM "Bird"
-  WHERE "id" > ${minimumId}
-  GROUP BY "species"
+  SELECT species, COUNT(*) AS birdCount
+  FROM Bird
+  WHERE id > ${minimumId}
+  GROUP BY species
 `
 ```
 
@@ -187,7 +187,7 @@ Unit of Work는 관리 인스턴스의 Snapshot과 현재 값을 비교합니다
 
 조회 시 생성자를 우회해 복원하며 도메인 복원 팩터리를 지정할 수 있습니다. 생성 직후의 도메인 로직이 조회할 때마다 실행되는 일을 피합니다.
 
-`@CreatedAtColumn`과 `@UpdatedAtColumn`은 DB 시간을 사용합니다. PostgreSQL에서는 `statement_timestamp()`로 쓰기 명령의 시작 시각을 기록합니다. `@VersionColumn`을 사용하면 관리 인스턴스의 수정과 삭제에서 기존 버전을 검사합니다. 변경 주체와 같은 애플리케이션 정보는 도메인에서 지정합니다.
+`@CreatedAtColumn`과 `@UpdatedAtColumn`은 DB 시간을 사용합니다. `@VersionColumn`을 사용하면 관리 인스턴스의 수정과 삭제에서 기존 버전을 검사합니다. 변경 주체와 같은 애플리케이션 정보는 도메인에서 지정합니다.
 
 `@AfterLoad`는 엔티티를 복원한 뒤 실행합니다. 엔티티 저장과 삭제에는 `@BeforeInsert`, `@AfterInsert`, `@BeforeUpdate`, `@AfterUpdate`, `@BeforeRemove`, `@AfterRemove`를 적용합니다. After Hook이 실행된 뒤에도 외부 트랜잭션은 롤백될 수 있습니다. `afterTransactionCommit`은 제공하지 않습니다.
 
@@ -229,7 +229,7 @@ const bird = await entityManager.upsert(Bird, {
 })
 ```
 
-`where`는 완전한 PK 또는 유일 키 하나를 식별해야 합니다. 식별값의 `undefined`와 모호한 충돌 대상은 거부합니다. 부분 유일 인덱스는 선언한 정적 조건까지 일치해야 합니다. 생성 시 식별값을 `create`와 합치고, 기존 행이 있으면 `update`를 적용합니다. 생략 후 `update`가 비어 있으면 기존 행을 변경하지 않고 반환합니다.
+`where`는 완전한 PK 또는 유일 키 하나를 식별해야 합니다. 식별값의 `undefined`와 모호한 충돌 대상은 거부합니다. 부분 유일 인덱스를 지원하는 어댑터에서는 선언한 정적 조건까지 일치해야 합니다. 생성 시 식별값을 `create`와 합치고, 기존 행이 있으면 `update`를 적용합니다. 생략 후 `update`가 비어 있으면 기존 행을 변경하지 않고 반환합니다.
 
 반환값은 관리 인스턴스입니다. 동일한 PK의 객체가 이미 있으면 같은 객체를 사용합니다. 같은 필드에 미저장 변경이 있으면 충돌로 처리하고, SQL 실행 후에야 충돌을 알게 된 경우에도 해당 쓰기가 남지 않도록 합니다. 다른 필드의 미저장 변경을 저장 완료로 표시하지 않습니다. `refresh: true`를 명시하면 DB 값으로 덮어쓸 수 있습니다.
 
@@ -267,10 +267,18 @@ Connection과 EntityManager 참조는 생성 시 고정합니다. `TransactionCo
 
 ## 스키마와 오류
 
-- `@Index`는 단일 및 복합 인덱스를 표현합니다. 복합 인덱스의 컬럼 순서와 컬럼별 `ASC`, `DESC`를 보존합니다. FK 컬럼에 인덱스를 일괄 추가하지 않습니다.
-- 단일 컬럼의 `unique: true`와 클래스 수준의 `@Unique`를 지원합니다. 부분 인덱스와 부분 유일성 조건은 정적으로 선언합니다. `@Check`는 조건 객체나 표현식 콜백을 사용합니다.
+- `@Index`는 단일 및 복합 인덱스를 표현합니다. 복합 인덱스의 컬럼 순서와 컬럼별 `ASC`, `DESC`를 보존합니다. Galah는 FK 컬럼에 인덱스를 일괄 추가하지 않습니다.
+- 단일 컬럼의 `unique: true`와 클래스 수준의 `@Unique`를 지원합니다. 부분 인덱스를 지원하는 어댑터에서는 조건을 정적으로 선언합니다. `@Check`는 조건 객체나 표현식 콜백을 사용합니다.
 - 명시한 이름을 우선하고, 자동 이름은 물리 테이블명과 컬럼명 등으로 결정합니다. 길이 제한으로 축약하거나 이름 충돌을 해소할 때 동일한 입력에 동일한 접미사를 사용합니다. 명시한 이름이 유효하지 않으면 오류로 보고합니다.
 - DB 제약 조건 위반은 `ConstraintError`의 하위 타입으로 변환합니다. 예를 들어 유일성 위반은 `UniqueConstraintError`입니다. 원래 오류는 `cause`에 보존하고 드라이버가 제공한 제약 조건명, 테이블명, 컬럼명을 함께 노출합니다.
+
+### 어댑터 동작 예시
+
+README의 MySQL 설정을 예로 들면 다음과 같습니다.
+
+- 한 트랜잭션은 [하나의 세션](https://dev.mysql.com/doc/refman/8.4/en/commit.html)을 사용합니다. 쓰기 시각은 [명령 시작 시점](https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html)을 기준으로 기록하고 Cursor에는 [소수 초 정밀도](https://dev.mysql.com/doc/refman/8.4/en/fractional-seconds.html)를 보존합니다. `Date`의 기본 매핑은 [`DATETIME`과 `TIMESTAMP`](https://dev.mysql.com/doc/refman/8.4/en/datetime.html) 중 아직 정하지 않았습니다.
+- [`ON DUPLICATE KEY UPDATE`](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)는 다른 유일 키의 충돌에도 반응합니다. 지정한 키와 다른 행을 수정할 수 있는 쓰기는 거부합니다.
+- MySQL이 [필요한 FK 인덱스](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html)를 자동 생성할 수 있습니다. [인덱스 정의](https://dev.mysql.com/doc/refman/8.4/en/create-index.html)에 `WHERE` 절을 사용할 수 없으므로 부분 인덱스는 초기화 시 거부합니다.
 
 ## 마이그레이션
 
@@ -300,7 +308,7 @@ Connection과 EntityManager 참조는 생성 시 고정합니다. `TransactionCo
 | 순서 | 구현 범위 | 통과해야 할 대표 시나리오 |
 | --- | --- | --- |
 | 1 | 패키지와 Metadata | Bun 직접 실행과 `tsc` 빌드에서 매핑을 확인합니다. 별칭, nullable, 복합 PK 순서, 중복 등록을 검증합니다. |
-| 2 | PostgreSQL 어댑터와 쿼리 | 경로 자동완성과 잘못된 Alias의 타입 오류를 검사합니다. 실제 SQL의 식별자, 값 바인딩, 쓰기 조건 방어를 검증합니다. |
+| 2 | DB 어댑터와 쿼리 | 경로 자동완성과 잘못된 Alias의 타입 오류를 검사합니다. 실제 SQL의 식별자, 값 바인딩, 쓰기 조건 방어를 검증합니다. |
 | 3 | EntityManager와 변경 추적 | 같은 범위의 객체 동일성, 요청 간 격리, 무변경 저장, 버전 충돌, Projection과 직접 쓰기를 확인합니다. |
 | 4 | 트랜잭션과 Hook | 중첩 실패를 잡아도 전체가 롤백되는지, 병렬 요청이 섞이지 않는지, 생성 PK와 Snapshot이 복원되고 연결이 반환되는지 확인합니다. |
 | 5 | 관계와 페이지네이션 | 부분 로딩으로 인한 오삭제, Join 중복, 동일 정렬값과 NULL, 마이크로초가 다른 행의 누락 및 중복을 검사합니다. |

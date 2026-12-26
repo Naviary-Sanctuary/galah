@@ -4,7 +4,7 @@
 
 **You speak TypeScript. Galah speaks SQL.**
 
-Galah is a TypeScript ORM for Bun and Node.js. It follows the Data Mapper pattern, with decorators on domain classes and a separate `EntityManager` for each request. Galah will support PostgreSQL first.
+Galah is a TypeScript ORM for Bun and Node.js. It follows the Data Mapper pattern, with decorators on domain classes and a separate `EntityManager` for each request.
 
 > **Design stage** · The examples below describe the proposed public API. This repository does not yet contain an ORM or CLI implementation.
 
@@ -44,7 +44,27 @@ const birds = await entityManager.find(Bird, {
 
 ## Entities and initialization
 
-The `galah` package includes the database adapters. PostgreSQL applications also use `pg` and `reflect-metadata`. Enable `experimentalDecorators` and `emitDecoratorMetadata` in your TypeScript configuration. We also recommend `strict` and `exactOptionalPropertyTypes`.
+The `galah` package includes the database adapters. Install the client for your database separately and import `reflect-metadata` before loading your entities.
+
+### TypeScript configuration
+
+Merge these options into your existing `tsconfig.json`. Keep your project's `target` and `module` settings.
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true
+  }
+}
+```
+
+- **Required for decorator-based type inference** — `experimentalDecorators` enables legacy decorators, and `emitDecoratorMetadata` emits the type information Galah reads at runtime.
+- **Recommended for type safety** — Enable `strict` and `exactOptionalPropertyTypes` together. For a filter typed as `{ id?: number }`, TypeScript accepts `{}` but rejects `{ id: undefined }`.
+
+### Entity definitions
 
 ```ts
 // entities.ts
@@ -80,7 +100,7 @@ export class Bird {
 }
 ```
 
-The application and CLI share a configuration file. You can register entities using class references, glob patterns, or both.
+The application and CLI share a configuration file. You can register entities using class references, glob patterns, or both. This example uses MySQL.
 
 ```ts
 // galah.config.ts
@@ -91,7 +111,7 @@ const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is required.')
 
 export default {
-  type: 'postgres',
+  type: 'mysql',
   url: databaseUrl,
   entities: [Bird, Cage],
   migrations: { path: './migrations' },

@@ -4,7 +4,7 @@
 
 **TypeScript로 말하세요. Galah가 SQL로 옮깁니다.**
 
-Galah는 Bun과 Node.js를 위한 TypeScript ORM입니다. Data Mapper 패턴을 따르며, 도메인 클래스에 데코레이터로 매핑을 선언하고 요청마다 독립된 `EntityManager`를 사용합니다. 첫 지원 대상은 PostgreSQL입니다.
+Galah는 Bun과 Node.js를 위한 TypeScript ORM입니다. Data Mapper 패턴을 따르며, 도메인 클래스에 데코레이터로 매핑을 선언하고 요청마다 독립된 `EntityManager`를 사용합니다.
 
 > **설계 단계** · 이 저장소에는 아직 ORM과 CLI 구현이 없습니다. 아래 예시는 구현할 공개 API의 동작을 설명합니다.
 
@@ -44,7 +44,27 @@ const birds = await entityManager.find(Bird, {
 
 ## 엔티티와 초기화
 
-Galah는 단일 `galah` 패키지에 DB별 어댑터를 포함합니다. PostgreSQL 애플리케이션은 `pg`와 `reflect-metadata`를 함께 사용합니다. TypeScript에서는 `experimentalDecorators`와 `emitDecoratorMetadata`를 켜고 `strict` 및 `exactOptionalPropertyTypes`를 권장합니다.
+Galah는 단일 `galah` 패키지에 DB별 어댑터를 포함합니다. 사용할 DB의 클라이언트를 별도로 설치하고 엔티티를 불러오기 전에 `reflect-metadata`를 import합니다.
+
+### TypeScript 설정
+
+기존 `tsconfig.json`의 `compilerOptions`에 아래 옵션을 추가합니다. `target`과 `module`은 프로젝트 설정을 유지합니다.
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true
+  }
+}
+```
+
+- **데코레이터 기반 타입 추론에 필요한 설정** — `experimentalDecorators`는 레거시 데코레이터를 활성화하고, `emitDecoratorMetadata`는 Galah가 런타임에 읽을 타입 정보를 생성합니다.
+- **타입 안전성을 위한 권장 설정** — `strict`와 `exactOptionalPropertyTypes`를 함께 켜면 `{ id?: number }` 타입의 조건에서 `{}`는 허용하고 `{ id: undefined }`는 컴파일 오류로 처리합니다.
+
+### 엔티티 선언
 
 ```ts
 // entities.ts
@@ -80,7 +100,7 @@ export class Bird {
 }
 ```
 
-애플리케이션과 CLI는 같은 설정을 사용합니다. 엔티티는 클래스 참조 또는 glob 패턴으로 등록할 수 있습니다.
+애플리케이션과 CLI는 같은 설정을 사용합니다. 엔티티는 클래스 참조와 glob 패턴을 함께 등록할 수 있습니다. 아래 설정은 MySQL을 사용한 예시입니다.
 
 ```ts
 // galah.config.ts
@@ -91,7 +111,7 @@ const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL이 필요합니다.')
 
 export default {
-  type: 'postgres',
+  type: 'mysql',
   url: databaseUrl,
   entities: [Bird, Cage],
   migrations: { path: './migrations' },
