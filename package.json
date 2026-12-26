@@ -1,0 +1,31 @@
+{
+    "name": "galah",
+    "version": "0.0.1",
+    "description": "A domain-first TypeScript ORM",
+    "license": "MIT",
+    "type": "commonjs",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "import": {
+                "types": "./dist/index.d.mts",
+                "default": "./dist/index.mjs"
+            },
+            "require": {
+                "types": "./dist/index.d.ts",
+                "default": "./dist/index.js"
+            }
+        }
+    },
+    "files": ["dist", "README.ko.md", "docs"],
+    "scripts": {
+        "typecheck": "tsc -p tsconfig.json",
+        "build": "tsc -p tsconfig.build.json"
+    },
+    "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "reflect-metadata": "^0.2.2",
+        "typescript": "^7.1.2"
+    }
+}
