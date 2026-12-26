@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a change to Galah’s design, implementation, or documentation.
+title: '[Feature] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If this changes the [proposed API](https://github.com/Naviary-Sanctuary/galah/blob/main/docs/design.md), link to the relevant section.
+        Use synthetic examples without credentials or production data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the desired behavior. A short TypeScript example with the expected result or inferred type is helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: Alternatives and trade-offs
+      description: What else did you consider? Would the change affect existing callers or stored data?

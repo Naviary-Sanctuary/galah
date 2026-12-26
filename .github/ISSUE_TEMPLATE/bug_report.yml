@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible problem in Galah or its development tools.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic data and remove credentials and connection strings. [Report vulnerabilities privately](https://github.com/Naviary-Sanctuary/galah/blob/main/SECURITY.md).
+        For a proposed API that has yet to be implemented, use a [feature request](https://github.com/Naviary-Sanctuary/galah/issues/new?template=feature_request.yml).
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Share the smallest example and the exact command that triggers the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the relevant error message or inferred type, if available.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the Galah commit or version, Bun or Node.js version, and any relevant TypeScript or database settings.

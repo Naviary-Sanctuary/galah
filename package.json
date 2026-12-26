@@ -1,31 +1,56 @@
 {
-    "name": "galah",
-    "version": "0.0.1",
-    "description": "A domain-first TypeScript ORM",
-    "license": "MIT",
-    "type": "commonjs",
-    "main": "./dist/index.js",
-    "types": "./dist/index.d.ts",
-    "exports": {
-        ".": {
-            "import": {
-                "types": "./dist/index.d.mts",
-                "default": "./dist/index.mjs"
-            },
-            "require": {
-                "types": "./dist/index.d.ts",
-                "default": "./dist/index.js"
-            }
-        }
-    },
-    "files": ["dist", "README.ko.md", "docs"],
-    "scripts": {
-        "typecheck": "tsc -p tsconfig.json",
-        "build": "tsc -p tsconfig.build.json"
-    },
-    "devDependencies": {
-        "@types/bun": "^1.5.0",
-        "reflect-metadata": "^0.2.2",
-        "typescript": "^7.1.2"
+  "name": "galah",
+  "version": "0.0.1",
+  "description": "A domain-first TypeScript ORM",
+  "homepage": "https://github.com/Naviary-Sanctuary/galah#readme",
+  "bugs": {
+    "url": "https://github.com/Naviary-Sanctuary/galah/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Naviary-Sanctuary/galah.git"
+  },
+  "files": [
+    "dist",
+    "README.ko.md",
+    "docs",
+    "CHANGELOG*.md",
+    "CONTRIBUTING*.md",
+    "SECURITY*.md",
+    "CODE_OF_CONDUCT*.md"
+  ],
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
+  },
+  "scripts": {
+    "check": "bun run lint && bun run fmt:check && bun run typecheck && bun run build",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint --fix .",
+    "fmt": "oxfmt --write .",
+    "fmt:check": "oxfmt --check .",
+    "hooks:install": "lefthook install",
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "lefthook": "^2.3.3",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "reflect-metadata": "^0.2.2",
+    "typescript": "^7.1.2"
+  }
 }

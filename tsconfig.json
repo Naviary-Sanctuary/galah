@@ -1,13 +1,13 @@
 {
-    "compilerOptions": {
-        "target": "ES2022",
-        "module": "NodeNext",
-        "strict": true,
-        "exactOptionalPropertyTypes": true,
-        "experimentalDecorators": true,
-        "emitDecoratorMetadata": true,
-        "types": ["bun"],
-        "noEmit": true
-    },
-    "include": ["src", "tests"]
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "types": ["bun"],
+    "noEmit": true
+  },
+  "include": ["src", "tests"]
 }

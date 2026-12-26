@@ -26,6 +26,7 @@ Read the relevant parts of the [design](docs/design.md) before changing behavior
 
 ## Coding standards
 
+- Use kebab-case for source and test file names, such as `column-declaration.ts` and `column-declaration.test.ts`. Follow the repository's Oxlint and Oxfmt configuration.
 - Use descriptive names such as `entityManager` and `queryBuilder` in code, public APIs, and examples. Keep familiar abbreviations such as SQL, ORM, and UUID.
 - Prefer `map`, `reduce`, and `forEach` over `for...of` when they express the operation clearly.
 - Ask before introducing a helper function. Explain why the existing code or the responsible object cannot handle the operation directly.
@@ -37,13 +38,14 @@ Read the relevant parts of the [design](docs/design.md) before changing behavior
 
 ## Testing
 
+- Run `bun run check` for lint, formatting, type checking, and the build. Run relevant behavior tests separately. See the [contribution guide](CONTRIBUTING.md) for local setup.
 - Add type tests for valid inference and rejected calls. Include invalid aliases, incompatible values, and `undefined` in write filters when relevant.
 - Test runtime behavior separately, including inputs that bypass TypeScript. For database behavior, verify generated SQL, bound values, and effects against the relevant database.
 - Check runtime-sensitive changes on both Bun and Node.js. Use commands defined in the repository and report what ran, what could not be checked, and why.
 
 ## Documentation
 
-Maintain English (`name.md`) and Korean (`name.ko.md`) together, including these instructions. Link the two versions at the top and keep other internal links in the reader’s language. Update affected examples and design decisions in the same change. Check links and example parity.
+Maintain English (`name.md`) and Korean (`name.ko.md`) together, including these instructions. Link the two versions at the top and keep other internal links in the reader’s language. Maintain GitHub issue forms and pull request templates in English only. Update affected examples and design decisions in the same change. Check links and example parity.
 
 ## Collaboration
 

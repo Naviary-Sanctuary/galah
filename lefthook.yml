@@ -1,0 +1,14 @@
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: lint
+      glob: '**/*.{js,mjs,cjs,ts,mts,cts,tsx,jsx}'
+      run: bun run oxlint {staged_files}
+    - name: fmt-check
+      glob: '**/*.{js,mjs,cjs,ts,mts,cts,tsx,jsx,json,jsonc,md,yml,yaml}'
+      run: bun run oxfmt --check {staged_files}
+    - name: typecheck
+      glob: '**/*.{ts,mts,cts,tsx,json}'
+      run: bun run typecheck

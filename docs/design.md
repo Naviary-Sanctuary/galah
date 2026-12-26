@@ -2,19 +2,19 @@
 
 **English** · [한국어](design.ko.md)
 
-This document describes the proposed public API and the rules its implementation must follow. It uses the `Bird` and `Cage` entities from the [README](../README.md). Galah is still in the design stage.
+This document describes the proposed public API and the rules its implementation must follow. It uses the `Bird` and `Cage` entities from the [README](../README.md). See the [changelog](../CHANGELOG.md) for current progress.
 
 ## Design principles
 
-| Reference | How Galah applies it |
-| --- | --- |
-| [TypeORM QueryBuilder](https://typeorm.io/docs/query-builder/select-query-builder/) and [SQL tag](https://typeorm.io/docs/guides/sql-tag/) | Decorators define mappings. A fluent API checks field paths, while a separate SQL tag accepts handwritten SQL. |
-| [MikroORM Identity Map](https://mikro-orm.io/docs/identity-map) and [transaction propagation](https://mikro-orm.io/docs/transactions) | Each request has its own identity map. The caller decides when to persist changes by calling `save`. |
-| [Prisma’s result types](https://www.prisma.io/docs/orm/v7/prisma-client/type-safety) | A projection exposes only the selected fields in its return type. Partial results never overwrite managed entities. |
+| Reference                                                                                                                                  | How Galah applies it                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| [TypeORM QueryBuilder](https://typeorm.io/docs/query-builder/select-query-builder/) and [SQL tag](https://typeorm.io/docs/guides/sql-tag/) | Decorators define mappings. A fluent API checks field paths, while a separate SQL tag accepts handwritten SQL.      |
+| [MikroORM Identity Map](https://mikro-orm.io/docs/identity-map) and [transaction propagation](https://mikro-orm.io/docs/transactions)      | Each request has its own identity map. The caller decides when to persist changes by calling `save`.                |
+| [Prisma’s result types](https://www.prisma.io/docs/orm/v7/prisma-client/type-safety)                                                       | A projection exposes only the selected fields in its return type. Partial results never overwrite managed entities. |
 
 Public APIs and examples use full names such as `entityManager`, `queryBuilder`, `repository`, and `transactionContext`. Widely used abbreviations such as SQL, ORM, and UUID are fine.
 
-Maintain every project document in English (`name.md`) and Korean (`name.ko.md`). Update both versions together. Link to the other language at the top of each file and keep internal links in the reader’s language.
+Maintain project documentation in English (`name.md`) and Korean (`name.ko.md`). Update both versions together. Link to the other language at the top of each file and keep internal links in the reader’s language. Maintain GitHub issue forms and pull request templates in English only.
 
 ## Entity mapping
 
@@ -27,33 +27,33 @@ Maintain every project document in English (`name.md`) and Korean (`name.ko.md`)
 
 ### Types and defaults
 
-| Declaration | Default mapping |
-| --- | --- |
-| `string` | `varchar(255)` |
-| `number` | `integer` |
-| `boolean` | `boolean` |
-| `Date` | Adapter-specific date and time type |
+| Declaration | Default mapping                     |
+| ----------- | ----------------------------------- |
+| `string`    | `varchar(255)`                      |
+| `number`    | `integer`                           |
+| `boolean`   | `boolean`                           |
+| `Date`      | Adapter-specific date and time type |
 
 Columns default to `NOT NULL`. Set `type` explicitly for floating-point numbers, date-only values, and other nondefault mappings. Use `nullable: true` to allow SQL NULL. The TypeScript `?` modifier alone has no effect on the schema.
 
 ```ts
-export type CalendarDate = string
-export const CalendarDate = String
+export type CalendarDate = string;
+export const CalendarDate = String;
 ```
 
 ```ts
-import { CalendarDate } from './calendar-date'
+import { CalendarDate } from './calendar-date';
 
 @Entity()
 class HatchRecord {
   @PrimaryColumn()
-  id!: number
+  id!: number;
 
   @Column()
-  label!: CalendarDate
+  label!: CalendarDate;
 
   @Column({ type: 'date' })
-  hatchedOn!: CalendarDate
+  hatchedOn!: CalendarDate;
 }
 ```
 
@@ -68,11 +68,11 @@ The tool that compiles legacy decorators determines the emitted `design:type`. I
 
 ## Execution scope and connections
 
-| Scope | State |
-| --- | --- |
-| `Galah` instance | Configuration, metadata, database adapter, connection pool |
-| Request or independent task | `EntityManager`, Identity Map, Unit of Work, snapshots for change tracking |
-| Transaction | `TransactionContext`, dedicated connection, the task’s EntityManager, transaction status |
+| Scope                       | State                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `Galah` instance            | Configuration, metadata, database adapter, connection pool                               |
+| Request or independent task | `EntityManager`, Identity Map, Unit of Work, snapshots for change tracking               |
+| Transaction                 | `TransactionContext`, dedicated connection, the task’s EntityManager, transaction status |
 
 Servers call `orm.runInContext` at the start of each request. A standalone script can use `orm.createEntityManager()` to create an isolated scope directly. Accessing `orm.entityManager` outside a context fails because Galah has no global Identity Map.
 
@@ -82,21 +82,21 @@ A request does not automatically start a transaction or reserve a connection for
 
 ### Managed instances and projections
 
-| Query | Result | Change tracking |
-| --- | --- | --- |
-| `find`, `findOneOrFail`, or `getMany` without a field selection | Entity instances | The same entity type and primary key resolve to the same instance within a scope |
-| Full relation loading with `relations` or `leftJoinAndSelect` | Entity instances with populated relations | Includes fully loaded relations |
-| Explicit `select` | Plain objects with the selected fields | None |
-| Raw SQL | Database rows | None |
+| Query                                                           | Result                                    | Change tracking                                                                  |
+| --------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| `find`, `findOneOrFail`, or `getMany` without a field selection | Entity instances                          | The same entity type and primary key resolve to the same instance within a scope |
+| Full relation loading with `relations` or `leftJoinAndSelect`   | Entity instances with populated relations | Includes fully loaded relations                                                  |
+| Explicit `select`                                               | Plain objects with the selected fields    | None                                                                             |
+| Raw SQL                                                         | Database rows                             | None                                                                             |
 
 ```ts
 const [bird] = await entityManager.find(Bird, {
   where: { id: 42 },
   select: { id: true, cage: { name: true } },
-})
+});
 
 if (bird) {
-  await entityManager.update(Bird, { id: bird.id }, { name: 'Bori' })
+  await entityManager.update(Bird, { id: bird.id }, { name: 'Bori' });
 }
 ```
 
@@ -109,7 +109,7 @@ const page = await entityManager.find(Bird, {
   where: { id: MoreThan(10) },
   order: { species: 'ASC' },
   cursor: { first: 20 },
-})
+});
 ```
 
 - Properties in a filter object combine with AND. An array of filter objects combines with OR. Operators such as `MoreThan` and `And` check their input types.
@@ -123,17 +123,17 @@ const page = await entityManager.find(Bird, {
 `find` and QueryBuilder share the same rules for filtering, sorting, pagination, and result mapping. The builder’s type tracks the root entity and each alias introduced by a join. Field paths have no overload that accepts an arbitrary `string`.
 
 ```ts
-const queryBuilder = entityManager.createQueryBuilder(Bird, 'bird')
+const queryBuilder = entityManager.createQueryBuilder(Bird, 'bird');
 
-queryBuilder.select('bird.species')
-queryBuilder.leftJoin('bird.cage', 'cage').orderBy('cage.name', 'ASC')
+queryBuilder.select('bird.species');
+queryBuilder.leftJoin('bird.cage', 'cage').orderBy('cage.name', 'ASC');
 ```
 
-| When Galah checks | Examples it rejects |
-| --- | --- |
-| At compile time | `select('bird.specise')`, `leftJoin('bird.name', 'cage')`, or `orderBy('cage.name', 'ASC')` before joining `cage` |
-| At compile time | `where('bird.id', '=', '42')`, `select('bird.rename')`, `select('COUNT(*)')` |
-| Before SQL generation | Unmapped class properties and invalid dynamic inputs |
+| When Galah checks     | Examples it rejects                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| At compile time       | `select('bird.specise')`, `leftJoin('bird.name', 'cage')`, or `orderBy('cage.name', 'ASC')` before joining `cage` |
+| At compile time       | `where('bird.id', '=', '42')`, `select('bird.rename')`, `select('COUNT(*)')`                                      |
+| Before SQL generation | Unmapped class properties and invalid dynamic inputs                                                              |
 
 TypeScript’s `keyof` cannot tell which properties have mapping decorators. Galah checks field paths and value types at compile time and validates them against the actual metadata at runtime. The same field path checks apply to `GROUP BY`, `HAVING`, aggregates, subqueries, and common table expressions (CTEs). Use `getQuery()` and `getQueryAndParameters()` to inspect the generated SQL.
 
@@ -143,7 +143,7 @@ const rows = await entityManager.sql`
   FROM Bird
   WHERE id > ${minimumId}
   GROUP BY species
-`
+`;
 ```
 
 The SQL tag binds interpolated values as database parameters. Table and column names cannot be bound as values. For raw SQL, Galah skips entity path checks, result type validation, write filter checks, entity hooks, and Identity Map synchronization. Rows default to `Record<string, unknown>`. Raw SQL still uses the current transaction’s connection.
@@ -156,12 +156,12 @@ Specify the target of a relation with a callback such as `@ManyToOne(() => Cage)
 // Only the relation fields are shown.
 class Bird {
   @ManyToMany(() => Tag)
-  tags!: Tag[]
+  tags!: Tag[];
 }
 
 class Tag {
-  @ManyToMany(() => Bird, bird => bird.tags)
-  birds!: Bird[]
+  @ManyToMany(() => Bird, (bird) => bird.tags)
+  birds!: Bird[];
 }
 ```
 
@@ -178,12 +178,12 @@ class Tag {
 
 The Unit of Work compares each managed instance with its snapshot. Calling `save` executes SQL for the target immediately. Unsaved changes to unrelated managed instances remain pending.
 
-| Target | Behavior |
-| --- | --- |
-| New instance | Insert even if the instance already has a primary key. Report a conflict if that key already exists. |
+| Target                                   | Behavior                                                                                                  |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| New instance                             | Insert even if the instance already has a primary key. Report a conflict if that key already exists.      |
 | Managed instance loaded or saved earlier | Update only changed columns. If nothing changed, skip SQL and leave the modification timestamp untouched. |
-| Array of instances | Save all instances in one atomic operation. |
-| Removed managed instance | Evict it from the Identity Map. Saving the same object again must never silently insert a new row. |
+| Array of instances                       | Save all instances in one atomic operation.                                                               |
+| Removed managed instance                 | Evict it from the Identity Map. Saving the same object again must never silently insert a new row.        |
 
 Galah bypasses the constructor when loading an entity so that creation logic does not run on every read. You can supply a factory to reconstitute domain objects.
 
@@ -193,24 +193,19 @@ Galah bypasses the constructor when loading an entity so that creation logic doe
 
 ### Direct writes and filter validation
 
-| Input | `undefined` | `null` |
-| --- | --- | --- |
-| Read filter | Omit the condition | `IS NULL` |
-| Filter for `update` or `delete` | Reject even inside nested filters and operator arguments | `IS NULL` |
-| Data for a direct update | Omit the field | Store SQL NULL if the column allows it |
-| Regular column on a new instance | Omit from the INSERT so the database default can apply | Store SQL NULL if the column allows it |
-| Existing value on a managed instance | Reject changing a loaded value to `undefined` | Clear the value if the column allows it |
+| Input                                | `undefined`                                              | `null`                                  |
+| ------------------------------------ | -------------------------------------------------------- | --------------------------------------- |
+| Read filter                          | Omit the condition                                       | `IS NULL`                               |
+| Filter for `update` or `delete`      | Reject even inside nested filters and operator arguments | `IS NULL`                               |
+| Data for a direct update             | Omit the field                                           | Store SQL NULL if the column allows it  |
+| Regular column on a new instance     | Omit from the INSERT so the database default can apply   | Store SQL NULL if the column allows it  |
+| Existing value on a managed instance | Reject changing a loaded value to `undefined`            | Clear the value if the column allows it |
 
 ```ts
 // Narrow the type of id before using it in a write filter.
-if (id === undefined) throw new Error('A bird ID is required.')
+if (id === undefined) throw new Error('A bird ID is required.');
 
-const affected = await entityManager.update(
-  Bird,
-  { id },
-  { name: 'Coco' },
-  { refresh: true },
-)
+const affected = await entityManager.update(Bird, { id }, { name: 'Coco' }, { refresh: true });
 ```
 
 An explicit `undefined` in a write filter is a type error. Enable [exactOptionalPropertyTypes](https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html) to distinguish omitted optional properties from those set to `undefined`. Galah also rejects invalid input before generating SQL, including values passed through a type assertion or JavaScript. Dropping `id` from `{ species: 'Cockatiel', id: undefined }` could change every cockatiel’s record, so Galah rejects the entire query.
@@ -226,7 +221,7 @@ const bird = await entityManager.upsert(Bird, {
   where: { id: 42 },
   create: { name: 'Coco', species: 'Cockatiel' },
   update: { name: 'Bori' },
-})
+});
 ```
 
 The `where` clause must identify a complete primary key or exactly one unique key. Galah rejects `undefined` key values and ambiguous conflict targets. On adapters that support partial unique indexes, the declared predicate must also match. On insert, Galah merges the key values into `create`. For an existing row, it applies `update`. If no update fields remain after omissions, Galah returns the existing row unchanged.
@@ -239,12 +234,12 @@ An upsert returns a managed instance and reuses the object already tracked for t
 
 Each Galah instance has a `TransactionManager` that owns an `AsyncLocalStorage<TransactionContext>`. Each transaction has exactly one `TransactionContext` instance. Galah needs no separate container or provider.
 
-| Component | Responsibility |
-| --- | --- |
-| `@Transactional()` and transaction callbacks | Delegate to the same TransactionManager |
-| `TransactionManager` | Decide whether to join an existing transaction, acquire and release connections, and issue BEGIN, COMMIT, or ROLLBACK |
-| `TransactionContext` | Hold the connection and EntityManager references, enforce the rollback-only flag, and prevent reuse after completion |
-| `AsyncLocalStorage` | Propagate the same context reference across asynchronous calls |
+| Component                                    | Responsibility                                                                                                        |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `@Transactional()` and transaction callbacks | Delegate to the same TransactionManager                                                                               |
+| `TransactionManager`                         | Decide whether to join an existing transaction, acquire and release connections, and issue BEGIN, COMMIT, or ROLLBACK |
+| `TransactionContext`                         | Hold the connection and EntityManager references, enforce the rollback-only flag, and prevent reuse after completion  |
+| `AsyncLocalStorage`                          | Propagate the same context reference across asynchronous calls                                                        |
 
 The connection and EntityManager references are fixed at construction. `TransactionContext` keeps its state private and allows transitions only through its methods. Once set, the rollback-only flag cannot be cleared. A context cannot become active again after a commit or rollback.
 
@@ -284,14 +279,14 @@ The MySQL configuration in the README illustrates how a database affects these r
 
 Galah combines [versioned schema snapshots](https://mikro-orm.io/docs/migrations) with TypeScript migration classes that define `up()` and `down()`. Each migration version has its own schema snapshot. The Unit of Work keeps separate snapshots to track entity changes.
 
-| CLI | Behavior |
-| --- | --- |
-| `bunx galah migration:create AddBandNumber` | Create a blank migration for manual editing |
+| CLI                                           | Behavior                                                                                                 |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `bunx galah migration:create AddBandNumber`   | Create a blank migration for manual editing                                                              |
 | `bunx galah migration:generate AddBandNumber` | Compare the latest schema snapshot with the current entities and generate a migration and a new snapshot |
-| `bunx galah migration:run` | Apply pending migrations |
-| `bunx galah migration:revert` | Run `down()` on the most recently applied migration |
-| `bunx galah migration:status` | Compare migration files with the database’s migration history |
-| `bunx galah migration:check` | Compare the live database schema with the snapshot of the most recently applied migration |
+| `bunx galah migration:run`                    | Apply pending migrations                                                                                 |
+| `bunx galah migration:revert`                 | Run `down()` on the most recently applied migration                                                      |
+| `bunx galah migration:status`                 | Compare migration files with the database’s migration history                                            |
+| `bunx galah migration:check`                  | Compare the live database schema with the snapshot of the most recently applied migration                |
 
 If you have generated migrations through 004 but applied only through 002, Galah uses 004 to generate the next migration and 002 to check the database. Pending migrations 003 and 004 do not count as schema drift.
 
@@ -305,11 +300,11 @@ Galah logs `error` and `warn` by default. You can also enable `query`, `query-pa
 
 The stages below group planned work by the behavior that can be verified at each step.
 
-| Stage | Scope | Key verification scenarios |
-| --- | --- | --- |
-| 1 | Package and metadata | Check mappings in Bun’s TypeScript runtime and in `tsc` builds. Cover type aliases, nullability, composite key order, and duplicate registration. |
-| 2 | Database adapters and queries | Check path completion and compile-time errors for invalid aliases. Verify SQL identifiers, parameter binding, and safeguards for write filters. |
-| 3 | EntityManager and change tracking | Verify object identity within a scope, isolation between requests, saves with no changes, version conflicts, projections, and direct writes. |
-| 4 | Transactions and hooks | Verify that caught failures in nested transactions still trigger a full rollback. Check isolation between parallel requests, restoration of generated keys and snapshots, and connection release. |
-| 5 | Relations and pagination | Guard against accidental deletions after partial loads and duplicate entities from joins. Check for skipped or repeated rows when sort values tie, contain NULL, or differ by microseconds. |
-| 6 | Migrations and CLI | Distinguish pending migrations from schema drift. Apply the full history to an empty database, revert the last migration, and reapply it. |
+| Stage | Scope                             | Key verification scenarios                                                                                                                                                                        |
+| ----- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Package and metadata              | Check mappings in Bun’s TypeScript runtime and in `tsc` builds. Cover type aliases, nullability, composite key order, and duplicate registration.                                                 |
+| 2     | Database adapters and queries     | Check path completion and compile-time errors for invalid aliases. Verify SQL identifiers, parameter binding, and safeguards for write filters.                                                   |
+| 3     | EntityManager and change tracking | Verify object identity within a scope, isolation between requests, saves with no changes, version conflicts, projections, and direct writes.                                                      |
+| 4     | Transactions and hooks            | Verify that caught failures in nested transactions still trigger a full rollback. Check isolation between parallel requests, restoration of generated keys and snapshots, and connection release. |
+| 5     | Relations and pagination          | Guard against accidental deletions after partial loads and duplicate entities from joins. Check for skipped or repeated rows when sort values tie, contain NULL, or differ by microseconds.       |
+| 6     | Migrations and CLI                | Distinguish pending migrations from schema drift. Apply the full history to an empty database, revert the last migration, and reapply it.                                                         |

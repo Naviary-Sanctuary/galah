@@ -2,19 +2,19 @@
 
 [English](design.md) · **한국어**
 
-[README의 사용 예시](../README.ko.md)에서 정의한 `Bird`와 `Cage`를 기준으로 공개 API의 동작과 구현 시 지켜야 할 규칙을 설명합니다. 아래 내용은 구현 전 설계입니다.
+[README의 사용 예시](../README.ko.md)에서 정의한 `Bird`와 `Cage`를 기준으로 설계 중인 공개 API의 동작과 구현 시 지켜야 할 규칙을 설명합니다. 현재 진행 상황은 [변경 이력](../CHANGELOG.ko.md)에서 확인할 수 있습니다.
 
 ## 설계 기준
 
-| 참고한 설계 | Galah의 선택과 이유 |
-| --- | --- |
+| 참고한 설계                                                                                                                                | Galah의 선택과 이유                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | [TypeORM의 QueryBuilder](https://typeorm.io/docs/query-builder/select-query-builder/)와 [SQL Tag](https://typeorm.io/docs/guides/sql-tag/) | 데코레이터와 메서드 체이닝을 사용합니다. 필드 경로에는 타입 검사를 적용하고 직접 작성하는 SQL은 분리합니다. |
-| [MikroORM의 Identity Map](https://mikro-orm.io/docs/identity-map)과 [트랜잭션 전파](https://mikro-orm.io/docs/transactions) | 요청마다 객체의 동일성을 보장합니다. 저장 시점은 호출자가 `save`로 지정합니다. |
-| [Prisma의 선택 필드 타입](https://www.prisma.io/docs/orm/v7/prisma-client/type-safety) | 선택한 필드만 반환 타입에 노출합니다. 부분 조회 결과로 관리 중인 엔티티를 덮어쓰지 않습니다. |
+| [MikroORM의 Identity Map](https://mikro-orm.io/docs/identity-map)과 [트랜잭션 전파](https://mikro-orm.io/docs/transactions)                | 요청마다 객체의 동일성을 보장합니다. 저장 시점은 호출자가 `save`로 지정합니다.                              |
+| [Prisma의 선택 필드 타입](https://www.prisma.io/docs/orm/v7/prisma-client/type-safety)                                                     | 선택한 필드만 반환 타입에 노출합니다. 부분 조회 결과로 관리 중인 엔티티를 덮어쓰지 않습니다.                |
 
 공개 API와 예제는 `entityManager`, `queryBuilder`, `repository`, `transactionContext`처럼 이름을 풀어 씁니다. SQL, ORM, UUID처럼 널리 쓰이는 약어는 유지합니다.
 
-모든 프로젝트 문서는 영어판(`name.md`)과 한국어판(`name.ko.md`)을 함께 작성하고 수정합니다. 각 파일 상단에는 언어 전환 링크를 두고, 본문에서는 같은 언어의 문서로 연결합니다.
+프로젝트 문서는 영어판(`name.md`)과 한국어판(`name.ko.md`)을 함께 작성하고 수정합니다. 각 파일 상단에는 언어 전환 링크를 두고, 본문에서는 같은 언어의 문서로 연결합니다. GitHub 이슈와 Pull Request 양식은 영어로만 관리합니다.
 
 ## 엔티티와 매핑
 
@@ -27,33 +27,33 @@
 
 ### 타입과 기본값
 
-| 선언 | 기본 매핑 |
-| --- | --- |
-| `string` | `varchar(255)` |
-| `number` | `integer` |
-| `boolean` | `boolean` |
-| `Date` | 어댑터별 날짜·시간 타입 |
+| 선언      | 기본 매핑               |
+| --------- | ----------------------- |
+| `string`  | `varchar(255)`          |
+| `number`  | `integer`               |
+| `boolean` | `boolean`               |
+| `Date`    | 어댑터별 날짜·시간 타입 |
 
 기본은 `NOT NULL`입니다. 실수형, 날짜 전용 컬럼 등은 `type`으로, DB의 NULL 허용 여부는 `nullable: true`로 명시합니다. TypeScript의 `?`만으로 스키마를 바꾸지 않습니다.
 
 ```ts
-export type CalendarDate = string
-export const CalendarDate = String
+export type CalendarDate = string;
+export const CalendarDate = String;
 ```
 
 ```ts
-import { CalendarDate } from './calendar-date'
+import { CalendarDate } from './calendar-date';
 
 @Entity()
 class HatchRecord {
   @PrimaryColumn()
-  id!: number
+  id!: number;
 
   @Column()
-  label!: CalendarDate
+  label!: CalendarDate;
 
   @Column({ type: 'date' })
-  hatchedOn!: CalendarDate
+  hatchedOn!: CalendarDate;
 }
 ```
 
@@ -68,11 +68,11 @@ Legacy Decorator가 기록한 `design:type`은 실행 도구에 따라 달라질
 
 ## 실행 범위와 연결
 
-| 범위 | 보유하는 상태 |
-| --- | --- |
-| `Galah` 인스턴스 | 설정, Metadata, DB 어댑터, Connection Pool |
-| 요청 또는 독립 작업 | `EntityManager`, Identity Map, Unit of Work, 변경 감지용 Snapshot |
-| 트랜잭션 | `TransactionContext`, 전용 Connection, 해당 작업의 EntityManager, 종료 상태 |
+| 범위                | 보유하는 상태                                                               |
+| ------------------- | --------------------------------------------------------------------------- |
+| `Galah` 인스턴스    | 설정, Metadata, DB 어댑터, Connection Pool                                  |
+| 요청 또는 독립 작업 | `EntityManager`, Identity Map, Unit of Work, 변경 감지용 Snapshot           |
+| 트랜잭션            | `TransactionContext`, 전용 Connection, 해당 작업의 EntityManager, 종료 상태 |
 
 서버는 요청의 진입점에서 `orm.runInContext`를 호출합니다. 독립 스크립트에서는 `orm.createEntityManager()`로 직접 분리된 작업 범위를 만들 수 있습니다. 컨텍스트 없이 `orm.entityManager`로 전역 Identity Map을 사용하는 동작은 허용하지 않습니다.
 
@@ -82,21 +82,21 @@ Legacy Decorator가 기록한 `design:type`은 실행 도구에 따라 달라질
 
 ### 관리 인스턴스와 Projection
 
-| 호출 | 결과 | 변경 추적 |
-| --- | --- | --- |
-| `find`, `findOneOrFail`, `getMany`에서 필드 선택 생략 | 엔티티 인스턴스 | 같은 범위에서 동일한 엔티티 타입과 PK는 같은 객체 |
-| `relations` 또는 `leftJoinAndSelect`로 관계 전체 로딩 | 관계가 채워진 엔티티 인스턴스 | 완전히 로딩한 관계까지 추적 |
-| 명시적인 `select` | 선택한 필드만 가진 일반 객체 | 없음 |
-| Raw SQL | DB 결과 행 | 없음 |
+| 호출                                                  | 결과                          | 변경 추적                                         |
+| ----------------------------------------------------- | ----------------------------- | ------------------------------------------------- |
+| `find`, `findOneOrFail`, `getMany`에서 필드 선택 생략 | 엔티티 인스턴스               | 같은 범위에서 동일한 엔티티 타입과 PK는 같은 객체 |
+| `relations` 또는 `leftJoinAndSelect`로 관계 전체 로딩 | 관계가 채워진 엔티티 인스턴스 | 완전히 로딩한 관계까지 추적                       |
+| 명시적인 `select`                                     | 선택한 필드만 가진 일반 객체  | 없음                                              |
+| Raw SQL                                               | DB 결과 행                    | 없음                                              |
 
 ```ts
 const [bird] = await entityManager.find(Bird, {
   where: { id: 42 },
   select: { id: true, cage: { name: true } },
-})
+});
 
 if (bird) {
-  await entityManager.update(Bird, { id: bird.id }, { name: '보리' })
+  await entityManager.update(Bird, { id: bird.id }, { name: '보리' });
 }
 ```
 
@@ -109,7 +109,7 @@ const page = await entityManager.find(Bird, {
   where: { id: MoreThan(10) },
   order: { species: 'ASC' },
   cursor: { first: 20 },
-})
+});
 ```
 
 - 조회 조건 객체의 프로퍼티는 AND, 조건 객체 배열은 OR입니다. `MoreThan`, `And` 등 타입이 지정된 연산자를 사용합니다.
@@ -123,17 +123,17 @@ const page = await entityManager.find(Bird, {
 `find`와 QueryBuilder는 조건, 정렬, 페이지네이션, 결과 매핑 규칙을 공유합니다. QueryBuilder의 타입은 루트 엔티티와 Join한 별칭을 누적합니다. 필드 경로에는 임의의 `string`을 허용하는 overload를 추가하지 않습니다.
 
 ```ts
-const queryBuilder = entityManager.createQueryBuilder(Bird, 'bird')
+const queryBuilder = entityManager.createQueryBuilder(Bird, 'bird');
 
-queryBuilder.select('bird.species')
-queryBuilder.leftJoin('bird.cage', 'cage').orderBy('cage.name', 'ASC')
+queryBuilder.select('bird.species');
+queryBuilder.leftJoin('bird.cage', 'cage').orderBy('cage.name', 'ASC');
 ```
 
-| 검증 시점 | 거부해야 하는 예시 |
-| --- | --- |
-| 컴파일 | `select('bird.specise')`, `leftJoin('bird.name', 'cage')`, Join 전 `orderBy('cage.name', 'ASC')` |
-| 컴파일 | `where('bird.id', '=', '42')`, `select('bird.rename')`, `select('COUNT(*)')` |
-| SQL 생성 전 | 클래스에는 존재하지만 데코레이터로 매핑하지 않은 필드, 잘못된 동적 입력 |
+| 검증 시점   | 거부해야 하는 예시                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| 컴파일      | `select('bird.specise')`, `leftJoin('bird.name', 'cage')`, Join 전 `orderBy('cage.name', 'ASC')` |
+| 컴파일      | `where('bird.id', '=', '42')`, `select('bird.rename')`, `select('COUNT(*)')`                     |
+| SQL 생성 전 | 클래스에는 존재하지만 데코레이터로 매핑하지 않은 필드, 잘못된 동적 입력                          |
 
 `keyof`는 일반 프로퍼티의 데코레이터 유무를 표현하지 않습니다. 따라서 컴파일 단계에서 경로와 값 타입을 검사한 뒤 실제 Metadata로 다시 검증합니다. `GROUP BY`, `HAVING`, 집계, 서브쿼리, CTE에도 필드 경로 검증 원칙을 적용합니다. `getQuery()`와 `getQueryAndParameters()`로 생성된 SQL을 확인할 수 있습니다.
 
@@ -143,7 +143,7 @@ const rows = await entityManager.sql`
   FROM Bird
   WHERE id > ${minimumId}
   GROUP BY species
-`
+`;
 ```
 
 SQL 태그는 삽입한 값을 DB 매개변수로 바인딩합니다. 테이블명이나 컬럼명은 값으로 바인딩할 수 없습니다. 임의 SQL은 엔티티 경로, 결과 타입, 쓰기 조건을 검증하지 않으며 Hook과 Identity Map 동기화도 수행하지 않습니다. 결과 행의 기본 타입은 `Record<string, unknown>`입니다. 현재 트랜잭션의 Connection은 그대로 사용합니다.
@@ -156,12 +156,12 @@ SQL 태그는 삽입한 값을 DB 매개변수로 바인딩합니다. 테이블�
 // 아래는 관계 필드만 발췌한 예시입니다.
 class Bird {
   @ManyToMany(() => Tag)
-  tags!: Tag[]
+  tags!: Tag[];
 }
 
 class Tag {
-  @ManyToMany(() => Bird, bird => bird.tags)
-  birds!: Bird[]
+  @ManyToMany(() => Bird, (bird) => bird.tags)
+  birds!: Bird[];
 }
 ```
 
@@ -178,12 +178,12 @@ class Tag {
 
 Unit of Work는 관리 인스턴스의 Snapshot과 현재 값을 비교합니다. `save`는 호출한 시점에 대상의 SQL을 실행합니다. 다른 관리 인스턴스의 미저장 변경은 그대로 남겨 둡니다.
 
-| 대상 | 동작 |
-| --- | --- |
-| 새로 만든 인스턴스 | 할당된 PK가 있어도 INSERT합니다. 이미 존재하는 키라면 충돌을 보고합니다. |
-| 조회했거나 저장한 관리 인스턴스 | 변경된 컬럼만 UPDATE합니다. 변경이 없으면 SQL과 수정 시각 갱신을 생략합니다. |
-| 인스턴스 배열 | 하나의 원자적 작업으로 저장합니다. |
-| 삭제한 관리 인스턴스 | Identity Map에서 제거합니다. 같은 객체를 다시 저장할 때 새 행으로 암묵적으로 전환하지 않습니다. |
+| 대상                            | 동작                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 새로 만든 인스턴스              | 할당된 PK가 있어도 INSERT합니다. 이미 존재하는 키라면 충돌을 보고합니다.                        |
+| 조회했거나 저장한 관리 인스턴스 | 변경된 컬럼만 UPDATE합니다. 변경이 없으면 SQL과 수정 시각 갱신을 생략합니다.                    |
+| 인스턴스 배열                   | 하나의 원자적 작업으로 저장합니다.                                                              |
+| 삭제한 관리 인스턴스            | Identity Map에서 제거합니다. 같은 객체를 다시 저장할 때 새 행으로 암묵적으로 전환하지 않습니다. |
 
 조회 시 생성자를 우회해 복원하며 도메인 복원 팩터리를 지정할 수 있습니다. 생성 직후의 도메인 로직이 조회할 때마다 실행되는 일을 피합니다.
 
@@ -193,24 +193,19 @@ Unit of Work는 관리 인스턴스의 Snapshot과 현재 값을 비교합니다
 
 ### 직접 쓰기와 조건 검증
 
-| 위치 | `undefined` | `null` |
-| --- | --- | --- |
-| 조회 조건 | 해당 조건 생략 | `IS NULL` |
-| `update`와 `delete`의 조건 | 중첩 조건과 연산자 인자까지 거부 | `IS NULL` |
-| 직접 수정할 데이터 | 해당 필드 생략 | 허용한 컬럼에 SQL NULL 저장 |
-| 새 인스턴스의 일반 컬럼 | INSERT에서 생략해 DB 기본값 허용 | 허용한 컬럼에 SQL NULL 저장 |
-| 관리 인스턴스의 기존 값 변경 | 로딩한 값을 `undefined`로 바꾸면 오류 | 허용한 컬럼의 값 제거 |
+| 위치                         | `undefined`                           | `null`                      |
+| ---------------------------- | ------------------------------------- | --------------------------- |
+| 조회 조건                    | 해당 조건 생략                        | `IS NULL`                   |
+| `update`와 `delete`의 조건   | 중첩 조건과 연산자 인자까지 거부      | `IS NULL`                   |
+| 직접 수정할 데이터           | 해당 필드 생략                        | 허용한 컬럼에 SQL NULL 저장 |
+| 새 인스턴스의 일반 컬럼      | INSERT에서 생략해 DB 기본값 허용      | 허용한 컬럼에 SQL NULL 저장 |
+| 관리 인스턴스의 기존 값 변경 | 로딩한 값을 `undefined`로 바꾸면 오류 | 허용한 컬럼의 값 제거       |
 
 ```ts
 // id가 undefined일 수 있다면 호출 전에 좁혀야 합니다.
-if (id === undefined) throw new Error('새의 ID가 필요합니다.')
+if (id === undefined) throw new Error('새의 ID가 필요합니다.');
 
-const affected = await entityManager.update(
-  Bird,
-  { id },
-  { name: '코코' },
-  { refresh: true },
-)
+const affected = await entityManager.update(Bird, { id }, { name: '코코' }, { refresh: true });
 ```
 
 쓰기 조건의 `undefined`는 컴파일 오류입니다. 선택적 프로퍼티에서 생략과 `undefined`를 구별하려면 [exactOptionalPropertyTypes](https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html)를 권장합니다. 타입 단언이나 JavaScript 호출로 검사를 우회한 값도 SQL 생성 전에 거부합니다. 예를 들어 `{ species: '왕관앵무', id: undefined }`에서 `id`를 생략하면 해당 종 전체가 변경될 수 있으므로 쿼리를 실행하지 않습니다.
@@ -226,7 +221,7 @@ const bird = await entityManager.upsert(Bird, {
   where: { id: 42 },
   create: { name: '코코', species: '왕관앵무' },
   update: { name: '보리' },
-})
+});
 ```
 
 `where`는 완전한 PK 또는 유일 키 하나를 식별해야 합니다. 식별값의 `undefined`와 모호한 충돌 대상은 거부합니다. 부분 유일 인덱스를 지원하는 어댑터에서는 선언한 정적 조건까지 일치해야 합니다. 생성 시 식별값을 `create`와 합치고, 기존 행이 있으면 `update`를 적용합니다. 생략 후 `update`가 비어 있으면 기존 행을 변경하지 않고 반환합니다.
@@ -239,12 +234,12 @@ const bird = await entityManager.upsert(Bird, {
 
 각 Galah 인스턴스의 `TransactionManager`가 `AsyncLocalStorage<TransactionContext>`를 소유합니다. 한 트랜잭션에는 `TransactionContext` 클래스의 인스턴스가 하나만 존재합니다. 별도의 범용 Container나 Provider는 두지 않습니다.
 
-| 구성 요소 | 책임 |
-| --- | --- |
-| `@Transactional()`과 트랜잭션 콜백 | 동일한 TransactionManager로 진입 |
-| `TransactionManager` | 참여 여부 판단, Connection 획득과 반환, BEGIN, COMMIT, ROLLBACK |
-| `TransactionContext` | Connection과 EntityManager 참조 보관, rollback-only 표시와 종료 상태 보호 |
-| `AsyncLocalStorage` | 비동기 호출 흐름에 같은 Context 참조 전파 |
+| 구성 요소                          | 책임                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| `@Transactional()`과 트랜잭션 콜백 | 동일한 TransactionManager로 진입                                          |
+| `TransactionManager`               | 참여 여부 판단, Connection 획득과 반환, BEGIN, COMMIT, ROLLBACK           |
+| `TransactionContext`               | Connection과 EntityManager 참조 보관, rollback-only 표시와 종료 상태 보호 |
+| `AsyncLocalStorage`                | 비동기 호출 흐름에 같은 Context 참조 전파                                 |
 
 Connection과 EntityManager 참조는 생성 시 고정합니다. `TransactionContext`는 상태를 비공개로 유지하고 메서드를 통해서만 전이를 허용합니다. 활성 상태에서 한 번 표시한 rollback-only는 해제할 수 없습니다. 커밋 또는 롤백으로 종료된 Context는 다시 활성화할 수 없습니다.
 
@@ -284,14 +279,14 @@ README의 MySQL 설정을 예로 들면 다음과 같습니다.
 
 [버전 관리하는 Schema Snapshot](https://mikro-orm.io/docs/migrations)과 TypeScript Migration 클래스의 `up()`, `down()`을 결합합니다. Snapshot은 마이그레이션 버전별로 보관합니다. Unit of Work가 엔티티의 변경을 감지할 때 쓰는 Snapshot과는 별개입니다.
 
-| CLI | 동작 |
-| --- | --- |
-| `bunx galah migration:create AddBandNumber` | 수동으로 편집할 빈 Migration 생성 |
+| CLI                                           | 동작                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------- |
+| `bunx galah migration:create AddBandNumber`   | 수동으로 편집할 빈 Migration 생성                                         |
 | `bunx galah migration:generate AddBandNumber` | 최신 Schema Snapshot과 현재 엔티티를 비교해 Migration 및 새 Snapshot 생성 |
-| `bunx galah migration:run` | 미적용 Migration 실행 |
-| `bunx galah migration:revert` | 마지막으로 적용한 Migration의 `down()` 실행 |
-| `bunx galah migration:status` | 파일 목록과 DB의 적용 이력 비교 |
-| `bunx galah migration:check` | 마지막으로 적용한 버전의 Snapshot과 실제 DB 스키마 비교 |
+| `bunx galah migration:run`                    | 미적용 Migration 실행                                                     |
+| `bunx galah migration:revert`                 | 마지막으로 적용한 Migration의 `down()` 실행                               |
+| `bunx galah migration:status`                 | 파일 목록과 DB의 적용 이력 비교                                           |
+| `bunx galah migration:check`                  | 마지막으로 적용한 버전의 Snapshot과 실제 DB 스키마 비교                   |
 
 예를 들어 004까지 생성하고 002까지만 적용했다면 다음 변경은 004와 비교해 생성합니다. DB 검증 기준은 002입니다. 003과 004가 미적용 상태라는 이유로 DB가 잘못된 것으로 판단하지 않습니다.
 
@@ -305,11 +300,11 @@ README의 MySQL 설정을 예로 들면 다음과 같습니다.
 
 다음 순서는 각 단계에서 확인할 수 있는 동작을 기준으로 잡았습니다. 구현 완료 목록은 아닙니다.
 
-| 순서 | 구현 범위 | 통과해야 할 대표 시나리오 |
-| --- | --- | --- |
-| 1 | 패키지와 Metadata | Bun 직접 실행과 `tsc` 빌드에서 매핑을 확인합니다. 별칭, nullable, 복합 PK 순서, 중복 등록을 검증합니다. |
-| 2 | DB 어댑터와 쿼리 | 경로 자동완성과 잘못된 Alias의 타입 오류를 검사합니다. 실제 SQL의 식별자, 값 바인딩, 쓰기 조건 방어를 검증합니다. |
-| 3 | EntityManager와 변경 추적 | 같은 범위의 객체 동일성, 요청 간 격리, 무변경 저장, 버전 충돌, Projection과 직접 쓰기를 확인합니다. |
-| 4 | 트랜잭션과 Hook | 중첩 실패를 잡아도 전체가 롤백되는지, 병렬 요청이 섞이지 않는지, 생성 PK와 Snapshot이 복원되고 연결이 반환되는지 확인합니다. |
-| 5 | 관계와 페이지네이션 | 부분 로딩으로 인한 오삭제, Join 중복, 동일 정렬값과 NULL, 마이크로초가 다른 행의 누락 및 중복을 검사합니다. |
-| 6 | Migration과 CLI | 미적용 이력과 실제 스키마 불일치를 구별합니다. 빈 DB에서 전체 적용, 되돌리기, 재적용을 검증합니다. |
+| 순서 | 구현 범위                 | 통과해야 할 대표 시나리오                                                                                                    |
+| ---- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 패키지와 Metadata         | Bun 직접 실행과 `tsc` 빌드에서 매핑을 확인합니다. 별칭, nullable, 복합 PK 순서, 중복 등록을 검증합니다.                      |
+| 2    | DB 어댑터와 쿼리          | 경로 자동완성과 잘못된 Alias의 타입 오류를 검사합니다. 실제 SQL의 식별자, 값 바인딩, 쓰기 조건 방어를 검증합니다.            |
+| 3    | EntityManager와 변경 추적 | 같은 범위의 객체 동일성, 요청 간 격리, 무변경 저장, 버전 충돌, Projection과 직접 쓰기를 확인합니다.                          |
+| 4    | 트랜잭션과 Hook           | 중첩 실패를 잡아도 전체가 롤백되는지, 병렬 요청이 섞이지 않는지, 생성 PK와 Snapshot이 복원되고 연결이 반환되는지 확인합니다. |
+| 5    | 관계와 페이지네이션       | 부분 로딩으로 인한 오삭제, Join 중복, 동일 정렬값과 NULL, 마이크로초가 다른 행의 누락 및 중복을 검사합니다.                  |
+| 6    | Migration과 CLI           | 미적용 이력과 실제 스키마 불일치를 구별합니다. 빈 DB에서 전체 적용, 되돌리기, 재적용을 검증합니다.                           |
