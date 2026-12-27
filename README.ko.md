@@ -6,9 +6,9 @@
 
 Galah는 Data Mapper 패턴을 따르는 Bun과 Node.js용 TypeScript ORM입니다. 도메인 클래스에 동작을 정의하고, 데코레이터로 매핑을 선언하고, `save`로 변경 사항을 명시적으로 저장합니다.
 
-> **개발 중** · 현재 패키지와 TypeScript 타입 선언을 빌드할 수 있습니다. 패키지 진입점은 아직 ORM이나 CLI를 제공하지 않습니다. 아래 API 예시는 [설계 중인 동작](docs/design.ko.md)을 보여줍니다.
+> **개발 중** · 현재 MySQL과 PostgreSQL에 연결하고, 엔티티 매핑을 확인한 뒤 연결을 종료할 수 있습니다. 조회, 저장, 관계 매핑과 마이그레이션은 [설계 단계](docs/design.ko.md)입니다.
 
-[소스에서 빌드하기](#소스에서-빌드하기) · [API 미리보기](#api-미리보기) · [설계](docs/design.ko.md) · [변경 이력](CHANGELOG.ko.md) · [기여 가이드](CONTRIBUTING.ko.md)
+[소스에서 빌드하기](#소스에서-빌드하기) · [연결과 매핑 확인](#연결과-매핑-확인) · [API 미리보기](#api-미리보기) · [설계](docs/design.ko.md) · [변경 이력](CHANGELOG.ko.md) · [기여 가이드](CONTRIBUTING.ko.md)
 
 ## 소스에서 빌드하기
 
@@ -24,7 +24,72 @@ bun run build
 
 빌드하면 `dist/`에 CommonJS와 ESM 진입점, 각 진입점에 대응하는 타입 선언이 생성됩니다. 포맷 설정, Git 훅, 전체 검사 방법은 [기여 가이드](CONTRIBUTING.ko.md)를 참고해 주세요.
 
+## 연결과 매핑 확인
+
+Bun은 내장 SQL을 사용합니다. Node.js에서는 MySQL에 `mysql2`, PostgreSQL에 `pg`가 필요합니다. 두 런타임 모두 엔티티를 불러오기 전에 `reflect-metadata`를 import합니다. 저장소의 개발 의존성에는 세 패키지가 모두 포함되어 있습니다.
+
+### TypeScript 설정
+
+기존 `tsconfig.json`의 `compilerOptions`에 아래 옵션을 추가합니다. `target`과 `module`은 프로젝트 설정을 유지합니다.
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true
+  }
+}
+```
+
+- **데코레이터 기반 타입 추론에 필요한 설정** — `experimentalDecorators`는 레거시 데코레이터를 활성화하고, `emitDecoratorMetadata`는 Galah가 런타임에 읽을 타입 정보를 생성합니다.
+- **타입 안전성을 위한 권장 설정** — `strict`와 `exactOptionalPropertyTypes`를 함께 켜면 `{ id?: number }` 타입의 조건에서 `{}`는 허용하고 `{ id: undefined }`는 컴파일 오류로 처리합니다.
+
+### 실행 예제
+
+빌드 후 저장소 루트에 아래 코드를 `demo.mts`로 저장합니다. `DATABASE_TYPE`을 `mysql` 또는 `postgres`로, `DATABASE_URL`을 해당 DB의 연결 URL로 설정하고 `bun run demo.mts`를 실행하세요. 초기화 시 매핑을 검증하고 `SELECT 1`로 연결을 확인합니다. 기존 DB만 있으면 됩니다. 테이블을 생성하거나 변경하지 않습니다.
+
+```ts
+import 'reflect-metadata';
+import { Column, Entity, Galah, PrimaryColumn, PrimaryKeyOrder } from 'galah';
+
+@Entity({ name: 'birds' })
+@PrimaryKeyOrder('sanctuaryId', 'ringNumber')
+class Bird {
+  @PrimaryColumn()
+  readonly ringNumber!: string;
+
+  @PrimaryColumn()
+  readonly sanctuaryId!: number;
+
+  @Column()
+  hatchedAt!: Date;
+}
+
+const type = process.env.DATABASE_TYPE;
+const url = process.env.DATABASE_URL;
+if (type !== 'mysql' && type !== 'postgres') throw new Error('Set DATABASE_TYPE to mysql or postgres.');
+if (!url) throw new Error('DATABASE_URL is required.');
+
+const orm = await Galah.initialize({ type, url, entities: [Bird] });
+try {
+  const { tableName, columns, primaryColumns } = orm.getMetadata(Bird);
+  console.log(
+    tableName,
+    primaryColumns.map((column) => column.name),
+  );
+  console.table(columns);
+} finally {
+  await orm.close();
+}
+```
+
+`getMetadata(Bird)`는 읽기 전용 매핑을 반환합니다. `columns`는 선언 순서를 유지하고, `primaryColumns`는 지정한 순서대로 `sanctuaryId`, `ringNumber`를 담습니다. `hatchedAt`은 MySQL에서 `DATETIME(3)`, PostgreSQL에서 `timestamptz(3)`으로 매핑됩니다.
+
 ## API 미리보기
+
+이 아래의 예시는 앞으로 구현할 API를 보여줍니다.
 
 ### 객체를 수정할 때와 일부 필드만 읽을 때
 
@@ -59,26 +124,6 @@ const birds = await entityManager.find(Bird, {
 | 고유 키로 생성 또는 갱신 | `upsert(Bird, { where, create, update })` | 관리되는 인스턴스 반환               |
 
 ### 엔티티와 초기화
-
-Galah는 단일 `galah` 패키지에 DB별 어댑터를 포함합니다. 사용할 DB의 클라이언트를 별도로 설치하고 엔티티를 불러오기 전에 `reflect-metadata`를 import합니다.
-
-#### TypeScript 설정
-
-기존 `tsconfig.json`의 `compilerOptions`에 아래 옵션을 추가합니다. `target`과 `module`은 프로젝트 설정을 유지합니다.
-
-```json
-{
-  "compilerOptions": {
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "strict": true,
-    "exactOptionalPropertyTypes": true
-  }
-}
-```
-
-- **데코레이터 기반 타입 추론에 필요한 설정** — `experimentalDecorators`는 레거시 데코레이터를 활성화하고, `emitDecoratorMetadata`는 Galah가 런타임에 읽을 타입 정보를 생성합니다.
-- **타입 안전성을 위한 권장 설정** — `strict`와 `exactOptionalPropertyTypes`를 함께 켜면 `{ id?: number }` 타입의 조건에서 `{}`는 허용하고 `{ id: undefined }`는 컴파일 오류로 처리합니다.
 
 #### 엔티티 선언
 

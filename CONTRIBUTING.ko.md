@@ -21,7 +21,7 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-현재 검사는 데이터베이스 연결 없이 로컬에서 실행할 수 있습니다.
+`bun run check`와 단위 테스트에는 DB 연결이 필요하지 않습니다.
 
 | 명령어              | 동작                                                                          |
 | ------------------- | ----------------------------------------------------------------------------- |
@@ -30,6 +30,10 @@ bun run check
 | `bun run typecheck` | 파일을 생성하지 않고 `src/`와 `tests/`의 TypeScript 타입을 검사합니다.        |
 | `bun run build`     | `src/`를 컴파일해 `dist/`에 JavaScript와 타입 선언을 생성합니다.              |
 | `bun run check`     | 린트, 포맷 검사, 타입 검사, 빌드를 순서대로 실행합니다.                       |
+| `bun run test`      | Bun에서 단위 테스트와 URL을 설정한 DB의 통합 테스트를 실행합니다.             |
+| `bun run test:node` | `tsc`로 컴파일한 통합 테스트를 Node.js에서 실행합니다.                        |
+
+테스트는 `src/`와 같은 디렉터리 구조로 `tests/`에 작성합니다. DB 연결을 확인하려면 폐기 가능한 테스트 DB의 URL을 `GALAH_TEST_MYSQL_URL` 또는 `GALAH_TEST_POSTGRES_URL`에 설정한 뒤 두 테스트 명령을 실행하세요. URL을 설정하지 않은 DB는 건너뜁니다. 두 DB를 모두 검증하려면 두 변수 모두 설정하세요. Node.js 테스트에는 Node.js 22.17 이상을 권장합니다.
 
 VS Code에 권장 확장인 Oxc를 설치하면 저장 시 자동으로 포맷을 적용합니다. 파일명에는 `column-declaration.ts`처럼 kebab-case를 사용합니다.
 

@@ -21,7 +21,7 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-The current checks run locally without a database.
+`bun run check` and the unit tests run without a database.
 
 | Command             | What it does                                                                     |
 | ------------------- | -------------------------------------------------------------------------------- |
@@ -30,6 +30,10 @@ The current checks run locally without a database.
 | `bun run typecheck` | Check TypeScript in `src/` and `tests/` without emitting files.                  |
 | `bun run build`     | Compile `src/` to JavaScript and type declarations in `dist/`.                   |
 | `bun run check`     | Run lint, formatting checks, type checking, and the build in order.              |
+| `bun run test`      | Run unit tests and configured database integration tests on Bun.                 |
+| `bun run test:node` | Compile the integration tests with `tsc` and run them on Node.js.                |
+
+Mirror the `src/` directory structure under `tests/`. To check connectivity, set `GALAH_TEST_MYSQL_URL` or `GALAH_TEST_POSTGRES_URL` to a disposable test database URL, then run both test commands. A missing URL skips that database. Set both variables to cover both adapters. We recommend Node.js 22.17 or later for the Node.js tests.
 
 With the recommended Oxc extension, VS Code formats files on save. Use kebab-case for file names, such as `column-declaration.ts`.
 

@@ -6,9 +6,9 @@
 
 Galah is a TypeScript ORM for Bun and Node.js, built around the Data Mapper pattern. Define behavior on your domain classes, declare mappings with decorators, and persist changes explicitly with `save`.
 
-> **In development** · You can build the package and its TypeScript declarations today. The package entry points do not yet export an ORM or CLI. The API examples below describe the [proposed design](docs/design.md).
+> **In development** · You can connect to MySQL and PostgreSQL, inspect entity mappings, and close the connection pool. Queries, persistence, relations, and migrations are [planned](docs/design.md).
 
-[Build from source](#build-from-source) · [API preview](#api-preview) · [Design](docs/design.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Build from source](#build-from-source) · [Connect and inspect mappings](#connect-and-inspect-mappings) · [API preview](#api-preview) · [Design](docs/design.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Build from source
 
@@ -24,7 +24,72 @@ bun run build
 
 The build writes CommonJS and ESM entry points and their type declarations to `dist/`. See the [contribution guide](CONTRIBUTING.md) for formatting, Git hooks, and the full set of checks.
 
+## Connect and inspect mappings
+
+Bun uses its built-in SQL client. On Node.js, install `mysql2` for MySQL or `pg` for PostgreSQL. Both runtimes need `reflect-metadata` imported before your entities load. The repository includes all three packages as development dependencies.
+
+### TypeScript configuration
+
+Merge these options into your existing `tsconfig.json`. Keep your project's `target` and `module` settings.
+
+```json
+{
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true
+  }
+}
+```
+
+- **Required for decorator-based type inference** — `experimentalDecorators` enables legacy decorators, and `emitDecoratorMetadata` emits the type information Galah reads at runtime.
+- **Recommended for type safety** — Enable `strict` and `exactOptionalPropertyTypes` together. For a filter typed as `{ id?: number }`, TypeScript accepts `{}` but rejects `{ id: undefined }`.
+
+### Run the example
+
+After building, save this as `demo.mts` in the repository root. Set `DATABASE_TYPE` to `mysql` or `postgres` and `DATABASE_URL` to the corresponding connection URL, then run `bun run demo.mts`. Initialization validates the mappings and checks connectivity with `SELECT 1`. You only need an existing database. Galah leaves the schema untouched.
+
+```ts
+import 'reflect-metadata';
+import { Column, Entity, Galah, PrimaryColumn, PrimaryKeyOrder } from 'galah';
+
+@Entity({ name: 'birds' })
+@PrimaryKeyOrder('sanctuaryId', 'ringNumber')
+class Bird {
+  @PrimaryColumn()
+  readonly ringNumber!: string;
+
+  @PrimaryColumn()
+  readonly sanctuaryId!: number;
+
+  @Column()
+  hatchedAt!: Date;
+}
+
+const type = process.env.DATABASE_TYPE;
+const url = process.env.DATABASE_URL;
+if (type !== 'mysql' && type !== 'postgres') throw new Error('Set DATABASE_TYPE to mysql or postgres.');
+if (!url) throw new Error('DATABASE_URL is required.');
+
+const orm = await Galah.initialize({ type, url, entities: [Bird] });
+try {
+  const { tableName, columns, primaryColumns } = orm.getMetadata(Bird);
+  console.log(
+    tableName,
+    primaryColumns.map((column) => column.name),
+  );
+  console.table(columns);
+} finally {
+  await orm.close();
+}
+```
+
+`getMetadata(Bird)` returns a read-only mapping. `columns` follows declaration order, while `primaryColumns` lists `sanctuaryId` before `ringNumber` as requested. Galah maps `hatchedAt` to `DATETIME(3)` on MySQL and `timestamptz(3)` on PostgreSQL.
+
 ## API preview
+
+The following examples show the planned API.
 
 ### Managed entities and projections
 
@@ -59,26 +124,6 @@ const birds = await entityManager.find(Bird, {
 | Create or update by unique key | `upsert(Bird, { where, create, update })` | Returns a managed instance                                   |
 
 ### Entities and initialization
-
-The `galah` package includes the database adapters. Install the client for your database separately and import `reflect-metadata` before loading your entities.
-
-#### TypeScript configuration
-
-Merge these options into your existing `tsconfig.json`. Keep your project's `target` and `module` settings.
-
-```json
-{
-  "compilerOptions": {
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "strict": true,
-    "exactOptionalPropertyTypes": true
-  }
-}
-```
-
-- **Required for decorator-based type inference** — `experimentalDecorators` enables legacy decorators, and `emitDecoratorMetadata` emits the type information Galah reads at runtime.
-- **Recommended for type safety** — Enable `strict` and `exactOptionalPropertyTypes` together. For a filter typed as `{ id?: number }`, TypeScript accepts `{}` but rejects `{ id: undefined }`.
 
 #### Entity definitions
 

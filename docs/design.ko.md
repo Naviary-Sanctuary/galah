@@ -22,19 +22,20 @@
 
 - `Galah.initialize(configuration)`에서 명시한 클래스와 glob 패턴을 함께 읽습니다. 같은 클래스를 두 경로로 발견해도 한 번만 등록합니다.
 - 테이블과 컬럼 이름은 명시적인 `name`이 우선입니다. 이름을 생략하면 설정한 Naming Strategy를 적용하고, 기본 전략은 클래스명과 프로퍼티명을 보존합니다.
-- 초기화 시 중복 매핑, 타입 추론 실패, PK 누락, 관계 대상과 소유권, 인덱스 및 제약 조건, 드라이버 기능을 검증합니다. 설정한 DB 연결을 확인하되 DDL을 자동 실행하지 않습니다.
+- 초기화 시 엔티티를 생성하지 않고 매핑 중복, 타입 추론 실패, DB별 타입과 옵션, PK 누락과 순서를 검증합니다. 관계, 인덱스, 제약 조건은 해당 기능을 구현할 때 검증 대상에 추가합니다.
+- `orm.getMetadata(Bird)`는 이 인스턴스에 등록된 클래스의 읽기 전용 매핑을 반환합니다. `tableName`은 실제 테이블명이고, `columns`는 선언 순서, `primaryColumns`는 PK 순서입니다. 각 컬럼에는 프로퍼티명(`propertyName`)과 DB 컬럼명(`name`)이 있습니다.
 - 공개 쿼리 API는 엔티티 프로퍼티명을 받습니다. SQL을 생성할 때 실제 DB 이름으로 변환합니다.
 
 ### 타입과 기본값
 
 `@Column({ type: 'float' })`처럼 `type`에 DB 네이티브 타입을 지정합니다. 이때 프로퍼티의 TypeScript 타입은 그대로 `number`입니다. `type`을 생략하면 초기화 시 어댑터가 프로퍼티의 `design:type`을 읽어 기본 타입을 결정합니다.
 
-| 선언      | 기본 매핑               |
-| --------- | ----------------------- |
-| `string`  | `varchar(255)`          |
-| `number`  | `integer`               |
-| `boolean` | `boolean`               |
-| `Date`    | 어댑터별 날짜·시간 타입 |
+| 선언      | 기본 매핑                                            |
+| --------- | ---------------------------------------------------- |
+| `string`  | `varchar(255)`                                       |
+| `number`  | `integer`                                            |
+| `boolean` | `boolean`                                            |
+| `Date`    | MySQL은 `DATETIME(3)`, PostgreSQL은 `timestamptz(3)` |
 
 데코레이터는 사용자가 지정한 `type`과 런타임에서 읽은 타입을 따로 기록합니다. TypeScript는 알려진 네이티브 타입 이름의 오타를 검사합니다. 어댑터는 초기화 시 해당 DB가 지정한 타입을 지원하는지 검증하고, JavaScript와 DB 사이의 값 변환을 담당합니다. 예를 들어 `mediumtext`는 MySQL 등 해당 타입을 지원하는 DB에서만 사용할 수 있으며, 지원하지 않는 DB에서는 초기화에 실패합니다.
 
@@ -53,7 +54,7 @@
 | `@Column({ length: 80 })`                              | `type`을 생략했으므로 타입 오류                 |
 | `@Column({ type: 'date', length: 80 })`                | `date`가 `length`를 허용하지 않으므로 타입 오류 |
 
-초기화 시 어댑터는 JavaScript에서 넘어온 입력까지 포함해 옵션 조합과 값의 범위를 검증합니다. 예를 들어 `decimal`의 `scale`은 `precision`보다 클 수 없습니다.
+초기화 시 어댑터는 JavaScript에서 넘어온 입력까지 포함해 옵션 조합과 값의 범위를 검증합니다. 예를 들어 `decimal`에 `scale`을 지정하려면 `precision`도 필요하며, `scale`은 `precision`보다 클 수 없습니다.
 
 #### 타입 별칭
 
@@ -87,9 +88,11 @@ Legacy Decorator가 기록한 `design:type`은 실행 도구에 따라 달라질
 - `@PrimaryColumn()`은 기본적으로 애플리케이션이 값을 할당합니다. 자동 증가처럼 DB가 제공하는 생성 방식은 명시적으로 선택합니다.
 - 도메인 규칙으로 생성할 때는 추상 클래스 `PrimaryKeyGenerator`를 상속한 클래스를 지정합니다. 일반 함수를 Generator로 받지 않습니다.
 - 할당한 키는 고정합니다. DB가 생성한 키는 저장 시 인스턴스에 반영하고 Identity Map에 등록합니다.
-- 여러 `@PrimaryColumn()`의 선언 순서를 복합 PK 순서로 사용합니다. 클래스의 `@PrimaryKeyOrder`로 순서를 바꿀 수 있습니다. 조회용 객체의 키 나열 순서는 무관합니다. Identity Map도 매핑에 정의된 순서로 키를 비교합니다.
+- 여러 `@PrimaryColumn()`의 선언 순서를 복합 PK 순서로 사용합니다. 클래스에 `@PrimaryKeyOrder('sanctuaryId', 'ringNumber')`를 선언해 순서를 바꿀 수 있습니다. 조회용 객체의 키 나열 순서는 무관합니다. Identity Map도 매핑에 정의된 순서로 키를 비교합니다.
 
 ## 실행 범위와 연결
+
+Bun에서는 두 DB 모두 내장 SQL을 사용합니다. Node.js에서는 `type: 'mysql'`이면 `mysql2`를, `type: 'postgres'`이면 `pg`를 불러옵니다. 매핑 검증을 마친 뒤 Pool을 열고 `SELECT 1`로 연결을 확인합니다. DDL은 실행하지 않습니다. 연결 확인이 실패하면 Pool을 정리하고 오류를 전달합니다. `orm.close()`를 여러 번 호출해도 같은 종료 작업을 기다립니다.
 
 | 범위                | 보유하는 상태                                                               |
 | ------------------- | --------------------------------------------------------------------------- |
@@ -294,7 +297,7 @@ Connection과 EntityManager 참조는 생성 시 고정합니다. `TransactionCo
 
 README의 MySQL 설정을 예로 들면 다음과 같습니다.
 
-- 한 트랜잭션은 [하나의 세션](https://dev.mysql.com/doc/refman/8.4/en/commit.html)을 사용합니다. 쓰기 시각은 [명령 시작 시점](https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html)을 기준으로 기록하고 Cursor에는 [소수 초 정밀도](https://dev.mysql.com/doc/refman/8.4/en/fractional-seconds.html)를 보존합니다. `Date`의 기본 매핑은 [`DATETIME`과 `TIMESTAMP`](https://dev.mysql.com/doc/refman/8.4/en/datetime.html) 중 아직 정하지 않았습니다.
+- 한 트랜잭션은 [하나의 세션](https://dev.mysql.com/doc/refman/8.4/en/commit.html)을 사용합니다. 쓰기 시각은 [명령 시작 시점](https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html)을 기준으로 기록하고 Cursor에는 [소수 초 정밀도](https://dev.mysql.com/doc/refman/8.4/en/fractional-seconds.html)를 보존합니다. 저장 기능을 구현할 때 [`DATETIME(3)`](https://dev.mysql.com/doc/refman/8.4/en/datetime.html) 값은 UTC 기준으로 쓰고 읽습니다.
 - [`ON DUPLICATE KEY UPDATE`](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html)는 다른 유일 키의 충돌에도 반응합니다. 지정한 키와 다른 행을 수정할 수 있는 쓰기는 거부합니다.
 - MySQL이 [필요한 FK 인덱스](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html)를 자동 생성할 수 있습니다. [인덱스 정의](https://dev.mysql.com/doc/refman/8.4/en/create-index.html)에 `WHERE` 절을 사용할 수 없으므로 부분 인덱스는 초기화 시 거부합니다.
 

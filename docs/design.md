@@ -22,19 +22,20 @@ Maintain project documentation in English (`name.md`) and Korean (`name.ko.md`).
 
 - `Galah.initialize(configuration)` accepts both class references and glob patterns. If both identify the same class, Galah registers it once.
 - An explicit `name` takes precedence for tables and columns. Otherwise, Galah applies the configured naming strategy. The default preserves class and property names.
-- Initialization checks for conflicting mappings, unresolved types, missing primary keys, invalid relation targets or ownership, invalid indexes and constraints, and unsupported driver features. It verifies the configured database connection without running DDL.
+- Initialization validates duplicate mappings, unresolved types, database-specific options, and the presence and order of primary keys without constructing entities. Validation for relations, indexes, and constraints will accompany those features.
+- `orm.getMetadata(Bird)` returns the read-only mapping registered for that class on this instance. It exposes the physical `tableName`, `columns` in declaration order, and `primaryColumns` in key order. Each column includes its property name (`propertyName`) and physical name (`name`).
 - The public query API takes entity property names. Galah resolves them to physical database names when generating SQL.
 
 ### Types and defaults
 
 Use `@Column({ type: 'float' })` to request a native database type. The property still has the TypeScript type `number`. When you omit `type`, the adapter chooses a default from the property's reflected `design:type` at initialization.
 
-| Declaration | Default mapping                     |
-| ----------- | ----------------------------------- |
-| `string`    | `varchar(255)`                      |
-| `number`    | `integer`                           |
-| `boolean`   | `boolean`                           |
-| `Date`      | Adapter-specific date and time type |
+| Declaration | Default mapping                                        |
+| ----------- | ------------------------------------------------------ |
+| `string`    | `varchar(255)`                                         |
+| `number`    | `integer`                                              |
+| `boolean`   | `boolean`                                              |
+| `Date`      | `DATETIME(3)` on MySQL, `timestamptz(3)` on PostgreSQL |
 
 The decorator records the explicit `type` and the reflected type separately. TypeScript checks the spelling of known native type names. At initialization, the configured adapter validates support for the requested type and handles conversion between JavaScript and database values. An unsupported type fails initialization. For example, `mediumtext` is specific to databases that support it, such as MySQL.
 
@@ -53,7 +54,7 @@ You can omit `type` when using only common options such as `name` and `nullable`
 | `@Column({ length: 80 })`                              | Type error because `type` is missing                       |
 | `@Column({ type: 'date', length: 80 })`                | Type error because `date` does not accept `length`         |
 
-At initialization, the adapter also checks option combinations and value ranges, including inputs from JavaScript. For example, a decimal column's `scale` cannot exceed its `precision`.
+At initialization, the adapter also checks option combinations and value ranges, including inputs from JavaScript. For example, a decimal column requires `precision` when `scale` is specified, and `scale` cannot exceed `precision`.
 
 #### Type aliases
 
@@ -87,9 +88,11 @@ The tool that compiles legacy decorators determines the emitted `design:type`. I
 - With `@PrimaryColumn()`, the application supplies the value by default. Database generation strategies such as auto-increment require explicit configuration.
 - For a domain-specific key generator, supply a subclass of the abstract `PrimaryKeyGenerator` class. A standalone function is not a valid generator.
 - Once assigned, a key is immutable. On save, Galah writes a database-generated key back to the instance and registers it in the Identity Map.
-- Composite keys follow the declaration order of the `@PrimaryColumn()` properties unless the class specifies `@PrimaryKeyOrder`. Lookup objects can list those properties in any order. The Identity Map uses the mapped order to compare keys.
+- Composite keys follow the declaration order of the `@PrimaryColumn()` properties unless the class specifies an order such as `@PrimaryKeyOrder('sanctuaryId', 'ringNumber')`. Lookup objects can list those properties in any order. The Identity Map uses the mapped order to compare keys.
 
 ## Execution scope and connections
+
+Bun uses its built-in SQL client for both databases. Node.js loads `mysql2` for `type: 'mysql'` and `pg` for `type: 'postgres'`. After validating mappings, Galah opens the pool and checks the connection with `SELECT 1`. Initialization runs no DDL. If the check fails, Galah closes the pool and propagates the error. Repeated calls to `orm.close()` wait for the same shutdown operation.
 
 | Scope                       | State                                                                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
@@ -294,7 +297,7 @@ Operations launched with `Promise.all` inside a transaction share its context. I
 
 The MySQL configuration in the README illustrates how a database affects these rules.
 
-- Each transaction uses [one session](https://dev.mysql.com/doc/refman/8.4/en/commit.html). Write timestamps use [the start of the statement](https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html), and cursors preserve [fractional seconds](https://dev.mysql.com/doc/refman/8.4/en/fractional-seconds.html). The choice between [`DATETIME` and `TIMESTAMP`](https://dev.mysql.com/doc/refman/8.4/en/datetime.html) for the default `Date` mapping remains open.
+- Each transaction uses [one session](https://dev.mysql.com/doc/refman/8.4/en/commit.html). Write timestamps use [the start of the statement](https://dev.mysql.com/doc/refman/8.4/en/date-and-time-functions.html), and cursors preserve [fractional seconds](https://dev.mysql.com/doc/refman/8.4/en/fractional-seconds.html). When persistence is implemented, the adapter will write and read [`DATETIME(3)`](https://dev.mysql.com/doc/refman/8.4/en/datetime.html) values in UTC.
 - [`ON DUPLICATE KEY UPDATE`](https://dev.mysql.com/doc/refman/8.4/en/insert-on-duplicate.html) can match any unique key. Reject writes that could update a different row from the one identified by the requested key.
 - MySQL can create a [required foreign key index](https://dev.mysql.com/doc/refman/8.4/en/create-table-foreign-keys.html) automatically. Reject partial indexes at initialization because [index definitions](https://dev.mysql.com/doc/refman/8.4/en/create-index.html) cannot include a `WHERE` clause.
 
