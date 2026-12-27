@@ -56,14 +56,18 @@ export type PostgresColumnTypes = (typeof postgresColumnTypes)[number];
 
 export type PostgresColumnTypeOptions = {
   [Type in PostgresColumnTypes]: {
+    /** Native SQL type. Omit to infer it from the property's runtime decorator metadata. */
     type: Type;
+    /** Size in characters, bytes, or bits. Defaults to 255 for `varchar`. */
     length?: Type extends (typeof postgresLengthTypes)[number] ? number : never;
     unsigned?: never;
+    /** Total decimal digits or fractional second digits (0–6) for time values. */
     precision?: Type extends (typeof postgresDecimalTypes)[number]
       ? number
       : Type extends (typeof postgresTemporalTypes)[number]
         ? 0 | 1 | 2 | 3 | 4 | 5 | 6
         : never;
+    /** Fractional decimal digits. Requires `precision` and cannot exceed it. */
     scale?: Type extends (typeof postgresDecimalTypes)[number] ? number : never;
   };
 }[PostgresColumnTypes];

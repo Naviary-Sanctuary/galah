@@ -31,14 +31,19 @@ export type MysqlColumnTypes = (typeof mysqlColumnTypes)[number];
 
 export type MysqlColumnTypeOptions = {
   [Type in MysqlColumnTypes]: {
+    /** Native SQL type. Omit to infer it from the property's runtime decorator metadata. */
     type: Type;
+    /** Size in characters, bytes, or bits. Defaults to 255 for `varchar`. */
     length?: Type extends (typeof mysqlLengthTypes)[number] ? number : never;
+    /** Use the unsigned range for a MySQL integer, e.g. `{ type: 'int', unsigned: true }`. */
     unsigned?: Type extends (typeof mysqlIntegerTypes)[number] ? boolean : never;
+    /** Total decimal digits or fractional second digits (0–6) for time values. */
     precision?: Type extends (typeof mysqlDecimalTypes)[number]
       ? number
       : Type extends (typeof mysqlTemporalTypes)[number]
         ? 0 | 1 | 2 | 3 | 4 | 5 | 6
         : never;
+    /** Fractional decimal digits. Requires `precision` and cannot exceed it. */
     scale?: Type extends (typeof mysqlDecimalTypes)[number] ? number : never;
   };
 }[MysqlColumnTypes];
