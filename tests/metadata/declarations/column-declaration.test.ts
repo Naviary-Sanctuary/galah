@@ -18,6 +18,8 @@ test('narrows column options by native type', () => {
   expectTypeOf(Column).toBeCallableWith({ type: 'date', length: 80 });
   // @ts-expect-error Floating-point values do not accept a decimal scale.
   expectTypeOf(Column).toBeCallableWith({ type: 'float', scale: 2 });
+  // @ts-expect-error A decimal scale requires an explicit precision.
+  expectTypeOf(Column).toBeCallableWith({ type: 'decimal', scale: 2 });
   // @ts-expect-error MySQL supports at most six fractional second digits.
   expectTypeOf(Column).toBeCallableWith({ type: 'datetime', precision: 7 });
   // @ts-expect-error Unsupported database type.

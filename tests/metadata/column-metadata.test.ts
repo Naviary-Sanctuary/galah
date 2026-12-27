@@ -50,6 +50,10 @@ test('validates native type support and option ranges before making a connection
 
 test('rejects invalid combinations from JavaScript even when the reflected type would fit', () => {
   const column = { propertyName: 'name', reflectedType: String };
+  // @ts-expect-error JavaScript callers can specify scale without precision.
+  expect(() => new ColumnMetadata('postgres', 'Bird', { ...column, type: 'numeric', scale: 2 }, 'name')).toThrow(
+    'precision',
+  );
   // @ts-expect-error JavaScript callers can omit the required type.
   expect(() => new ColumnMetadata('mysql', 'Bird', { ...column, length: 24 }, 'name')).toThrow('explicit type');
   // @ts-expect-error JavaScript callers can use options from a different type.
