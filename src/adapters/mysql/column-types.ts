@@ -42,3 +42,21 @@ export type MysqlColumnTypeOptions = {
     scale?: Type extends (typeof mysqlDecimalTypes)[number] ? number : never;
   };
 }[MysqlColumnTypes];
+
+export const mysqlColumnRules = {
+  types: mysqlColumnTypes,
+  caseSensitiveColumns: false,
+  unsignedTypes: mysqlIntegerTypes,
+  decimalTypes: mysqlDecimalTypes,
+  temporalTypes: mysqlTemporalTypes,
+  dateType: 'datetime',
+  maxPrecision: 65,
+  maxScale: 30,
+  maxLength: new Map([
+    ['char', 255],
+    ['varchar', 65535],
+    ['binary', 255],
+    ['varbinary', 65535],
+    ['bit', 64],
+  ]),
+} as const;

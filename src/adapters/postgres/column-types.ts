@@ -67,3 +67,15 @@ export type PostgresColumnTypeOptions = {
     scale?: Type extends (typeof postgresDecimalTypes)[number] ? number : never;
   };
 }[PostgresColumnTypes];
+
+export const postgresColumnRules = {
+  types: postgresColumnTypes,
+  caseSensitiveColumns: true,
+  unsignedTypes: [],
+  decimalTypes: postgresDecimalTypes,
+  temporalTypes: postgresTemporalTypes,
+  dateType: 'timestamptz',
+  maxPrecision: 1000,
+  maxScale: 1000,
+  maxLength: new Map(postgresLengthTypes.map((type) => [type, type.includes('bit') ? 83886080 : 10485760])),
+} as const;
