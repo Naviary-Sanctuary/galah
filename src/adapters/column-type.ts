@@ -5,8 +5,7 @@ import { postgresColumnRules, type PostgresColumnTypeOptions, type PostgresColum
 export type ColumnType = MysqlColumnTypes | PostgresColumnTypes;
 
 // Duplicate union members prevent editors from resolving property docs for shared types such as varchar.
-export type ColumnTypeOptions = (MysqlColumnTypeOptions | Exclude<PostgresColumnTypeOptions, MysqlColumnTypeOptions>) &
-  ({ scale?: never } | { precision: number; scale: number });
+export type ColumnTypeOptions = MysqlColumnTypeOptions | Exclude<PostgresColumnTypeOptions, MysqlColumnTypeOptions>;
 
 export const columnRules = { mysql: mysqlColumnRules, postgres: postgresColumnRules };
 /** Database adapter selected by `Galah.initialize` via the `type` option. */
