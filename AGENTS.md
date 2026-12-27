@@ -28,6 +28,7 @@ Read the relevant parts of the [design](docs/design.md) before changing behavior
 
 - Use kebab-case for source and test file names, such as `column-declaration.ts` and `column-declaration.test.ts`. Follow the repository's Oxlint and Oxfmt configuration.
 - Use descriptive names such as `entityManager` and `queryBuilder` in code, public APIs, and examples. Keep familiar abbreviations such as SQL, ORM, and UUID.
+- Document public APIs and options with concise JSDoc for editor tooltips. Explain their purpose and defaults, and include a short `@example` where it clarifies usage.
 - Prefer `map`, `reduce`, and `forEach` over `for...of` when they express the operation clearly.
 - Ask before introducing a helper function. Explain why the existing code or the responsible object cannot handle the operation directly.
 

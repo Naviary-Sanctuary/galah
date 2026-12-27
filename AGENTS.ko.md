@@ -28,6 +28,7 @@ Galah는 Bun과 Node.js를 위한 TypeScript ORM입니다. Legacy Decorator와 `
 
 - 소스와 테스트 파일명에는 `column-declaration.ts`, `column-declaration.test.ts`처럼 kebab-case를 사용합니다. 저장소의 Oxlint와 Oxfmt 설정을 따릅니다.
 - 코드, 공개 API, 예제에서 `entityManager`와 `queryBuilder`처럼 이름을 풀어 씁니다. SQL, ORM, UUID처럼 널리 쓰이는 약어는 유지합니다.
+- 공개 API와 옵션에는 에디터 도움말에 표시될 JSDoc을 간결하게 작성합니다. 용도와 기본값을 설명하고, 사용법을 이해하는 데 도움이 되면 짧은 `@example`을 넣습니다.
 - 작업 의도가 분명하게 드러나면 `for...of`보다 `map`, `reduce`, `forEach`를 선호합니다.
 - 헬퍼 함수가 꼭 필요하면 기존 코드나 책임을 가진 객체에서 직접 처리하기 어려운 이유를 설명하고 먼저 동의를 구합니다.
 

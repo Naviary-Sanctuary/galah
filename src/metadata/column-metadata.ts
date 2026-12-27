@@ -1,15 +1,25 @@
 import { columnRules, type ColumnType, type DatabaseType } from '../adapters/column-type';
 import type { ColumnDeclaration } from './declarations';
 
+/** Read-only mapping from one domain property to a database column, including inferred defaults. */
 export class ColumnMetadata {
+  /** Property on the domain class, such as `ringNumber`. */
   readonly propertyName: string;
+  /** Resolved database column name, such as `ring_number`. */
   readonly name: string;
+  /** Native database type. Size and precision are exposed separately. */
   readonly type: ColumnType;
+  /** Whether the column accepts SQL `NULL`. Defaults to `false`. */
   readonly nullable: boolean;
+  /** Whether this column participates in the primary key. */
   readonly primary: boolean;
+  /** Size in characters, bytes, or bits, depending on the native type. */
   readonly length?: number;
+  /** Total decimal digits or fractional second digits for a time value. */
   readonly precision?: number;
+  /** Number of decimal digits to the right of the decimal point. */
   readonly scale?: number;
+  /** Whether an unsigned MySQL integer was requested. */
   readonly unsigned?: boolean;
 
   constructor(database: DatabaseType, entityName: string, column: ColumnDeclaration, name: string) {
