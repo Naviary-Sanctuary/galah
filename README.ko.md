@@ -116,7 +116,7 @@ export class Bird {
 }
 ```
 
-`number` 프로퍼티에 `@Column()`을 붙이면 기본적으로 정수형에 매핑합니다. DB의 부동소수점 타입을 사용하려면 `@Column({ type: 'float' })`처럼 지정합니다. 자세한 내용은 [타입과 기본값](docs/design.ko.md#타입과-기본값)을 참고하세요.
+`number` 프로퍼티에 `@Column()`을 붙이면 기본적으로 정수형에 매핑합니다. DB의 부동소수점 타입을 사용하려면 `@Column({ type: 'float' })`처럼 지정합니다. 타입별 옵션을 사용할 때는 `@Column({ type: 'varchar', length: 80 })`처럼 타입을 명시합니다. 자세한 내용은 [컬럼 옵션](docs/design.ko.md#컬럼-옵션)을 참고하세요.
 
 애플리케이션과 CLI는 같은 설정을 사용합니다. 엔티티는 클래스 참조와 glob 패턴을 함께 등록할 수 있습니다. 아래 설정은 MySQL을 사용한 예시입니다.
 

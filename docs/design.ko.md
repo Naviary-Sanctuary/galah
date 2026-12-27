@@ -40,6 +40,23 @@
 
 기본은 `NOT NULL`입니다. DB에서 NULL을 허용하려면 `nullable: true`를 지정합니다. TypeScript의 `?`만으로 스키마를 바꾸지 않습니다.
 
+#### 컬럼 옵션
+
+`name`, `nullable` 같은 공통 옵션만 사용하면 `type`을 생략할 수 있습니다. `length`, `precision`, `scale`, `unsigned` 같은 타입별 옵션을 사용하려면 해당 옵션을 지원하는 `type`을 명시해야 합니다. 이렇게 하면 데코레이터가 실행되기 전에 TypeScript가 옵션 조합을 검사할 수 있습니다.
+
+| 선언                                                   | 결과                                            |
+| ------------------------------------------------------ | ----------------------------------------------- |
+| `@Column({ name: 'display_name' })`                    | 프로퍼티에서 DB 타입 추론                       |
+| `@Column({ type: 'varchar', length: 80 })`             | `varchar(80)` 지정                              |
+| `@Column({ type: 'decimal', precision: 8, scale: 2 })` | `decimal(8, 2)` 지정                            |
+| `@Column({ type: 'integer', unsigned: true })`         | 부호 없는 정수를 지원하는 DB에서 해당 타입 지정 |
+| `@Column({ length: 80 })`                              | `type`을 생략했으므로 타입 오류                 |
+| `@Column({ type: 'date', length: 80 })`                | `date`가 `length`를 허용하지 않으므로 타입 오류 |
+
+초기화 시 어댑터는 JavaScript에서 넘어온 입력까지 포함해 옵션 조합과 값의 범위를 검증합니다. 예를 들어 `decimal`의 `scale`은 `precision`보다 클 수 없습니다.
+
+#### 타입 별칭
+
 ```ts
 export type CalendarDate = string;
 export const CalendarDate = String;

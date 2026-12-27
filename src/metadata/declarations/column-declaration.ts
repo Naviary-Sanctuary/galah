@@ -1,12 +1,19 @@
-import type { ColumnType } from '../../adapters/column-type';
+import type { ColumnTypeOptions } from '../../adapters/column-type';
 
-export interface ColumnOptions {
-  readonly name?: string;
-  readonly type?: ColumnType;
-  readonly nullable?: boolean;
+interface InferredColumnOptions {
+  type?: never;
+  length?: never;
+  unsigned?: never;
+  precision?: never;
+  scale?: never;
 }
 
-export interface ColumnDeclaration extends ColumnOptions {
+export type ColumnOptions = Readonly<
+  (InferredColumnOptions | ColumnTypeOptions) & { name?: string; nullable?: boolean }
+>;
+
+export type ColumnDeclaration = ColumnOptions & {
   readonly propertyName: string;
   readonly reflectedType: unknown;
-}
+  readonly primary?: true;
+};

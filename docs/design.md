@@ -40,6 +40,23 @@ The decorator records the explicit `type` and the reflected type separately. Typ
 
 Columns default to `NOT NULL`. Use `nullable: true` to allow SQL NULL. The TypeScript `?` modifier alone has no effect on the schema.
 
+#### Column options
+
+You can omit `type` when using only common options such as `name` and `nullable`. Type-specific options such as `length`, `precision`, `scale`, and `unsigned` require an explicit, compatible `type`. This lets TypeScript check the combination before the decorator runs.
+
+| Declaration                                            | Result                                                     |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| `@Column({ name: 'display_name' })`                    | Infer the database type from the property                  |
+| `@Column({ type: 'varchar', length: 80 })`             | Request `varchar(80)`                                      |
+| `@Column({ type: 'decimal', precision: 8, scale: 2 })` | Request `decimal(8, 2)`                                    |
+| `@Column({ type: 'integer', unsigned: true })`         | Request an unsigned integer on a database that supports it |
+| `@Column({ length: 80 })`                              | Type error because `type` is missing                       |
+| `@Column({ type: 'date', length: 80 })`                | Type error because `date` does not accept `length`         |
+
+At initialization, the adapter also checks option combinations and value ranges, including inputs from JavaScript. For example, a decimal column's `scale` cannot exceed its `precision`.
+
+#### Type aliases
+
 ```ts
 export type CalendarDate = string;
 export const CalendarDate = String;

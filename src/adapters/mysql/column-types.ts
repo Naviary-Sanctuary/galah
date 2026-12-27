@@ -1,3 +1,44 @@
-export const mysqlColumnTypes = ['varchar', 'text', 'mediumtext', 'integer', 'float', 'boolean', 'date'] as const; // TODO:
+export const mysqlLengthTypes = ['char', 'varchar', 'binary', 'varbinary', 'bit'] as const;
+export const mysqlIntegerTypes = ['tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint'] as const;
+export const mysqlDecimalTypes = ['decimal', 'numeric', 'dec', 'fixed'] as const;
+export const mysqlTemporalTypes = ['time', 'datetime', 'timestamp'] as const;
+
+export const mysqlColumnTypes = [
+  ...mysqlLengthTypes,
+  ...mysqlIntegerTypes,
+  ...mysqlDecimalTypes,
+  ...mysqlTemporalTypes,
+  'float',
+  'double',
+  'double precision',
+  'real',
+  'boolean',
+  'bool',
+  'date',
+  'year',
+  'tinytext',
+  'text',
+  'mediumtext',
+  'longtext',
+  'tinyblob',
+  'blob',
+  'mediumblob',
+  'longblob',
+  'json',
+] as const;
 
 export type MysqlColumnTypes = (typeof mysqlColumnTypes)[number];
+
+export type MysqlColumnTypeOptions = {
+  [Type in MysqlColumnTypes]: {
+    type: Type;
+    length?: Type extends (typeof mysqlLengthTypes)[number] ? number : never;
+    unsigned?: Type extends (typeof mysqlIntegerTypes)[number] ? boolean : never;
+    precision?: Type extends (typeof mysqlDecimalTypes)[number]
+      ? number
+      : Type extends (typeof mysqlTemporalTypes)[number]
+        ? 0 | 1 | 2 | 3 | 4 | 5 | 6
+        : never;
+    scale?: Type extends (typeof mysqlDecimalTypes)[number] ? number : never;
+  };
+}[MysqlColumnTypes];
