@@ -42,15 +42,33 @@
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
     "hooks:install": "lefthook install",
+    "test": "bun test",
+    "test:node": "tsc -p tsconfig.integration.json && node --test .cache/integration/tests/galah.integration.test.js",
     "typecheck": "tsc -p tsconfig.json",
     "build": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0",
+    "@types/pg": "^8.23.1",
     "lefthook": "^2.3.3",
+    "mysql2": "^3.27.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "typescript": "^7.1.2"
+  },
+  "peerDependencies": {
+    "mysql2": "^3.0.0",
+    "pg": "^8.0.0",
+    "reflect-metadata": "^0.2.2"
+  },
+  "peerDependenciesMeta": {
+    "mysql2": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    }
   }
 }

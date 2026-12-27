@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": ".cache/integration",
+    "noEmit": false,
+    "noEmitOnError": true
+  },
+  "include": ["tests/galah.integration.test.ts"]
+}
